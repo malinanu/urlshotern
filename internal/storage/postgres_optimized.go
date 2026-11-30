@@ -134,7 +134,7 @@ func (p *PostgresOptimizedStorage) initTables() error {
 		// URL mappings table with optimized indexes
 		`CREATE TABLE IF NOT EXISTS url_mappings (
 			id BIGINT PRIMARY KEY,
-			short_code VARCHAR(10) UNIQUE NOT NULL,
+			short_code VARCHAR(15) UNIQUE NOT NULL,
 			original_url TEXT NOT NULL,
 			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 			expires_at TIMESTAMP WITH TIME ZONE,
@@ -151,7 +151,7 @@ func (p *PostgresOptimizedStorage) initTables() error {
 		// Click events table with partitioning-ready structure
 		`CREATE TABLE IF NOT EXISTS click_events (
 			id BIGINT PRIMARY KEY,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			clicked_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 			ip_address INET,
 			user_agent TEXT,

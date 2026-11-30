@@ -445,7 +445,7 @@ func (s *ShortenerService) CheckPassword(hash, password string) error {
 
 // validateCustomCode validates custom short codes
 func (s *ShortenerService) validateCustomCode(code string) error {
-	if len(code) < 3 || len(code) > 10 {
+	if len(code) < 3 || len(code) > 15 {
 		return ErrInvalidCustomCodeLength
 	}
 
@@ -499,7 +499,7 @@ var (
 	ErrInvalidURL                  = &ServiceError{Message: "invalid URL"}
 	ErrInvalidURLScheme            = &ServiceError{Message: "URL must use http or https scheme"}
 	ErrSelfReferentialURL          = &ServiceError{Message: "cannot shorten URLs to this domain"}
-	ErrInvalidCustomCodeLength     = &ServiceError{Message: "custom code must be 3-10 characters long"}
+	ErrInvalidCustomCodeLength     = &ServiceError{Message: "custom code must be 3-15 characters long"}
 	ErrInvalidCustomCodeCharacters = &ServiceError{Message: "custom code can only contain letters, numbers"}
 	ErrReservedCustomCode          = &ServiceError{Message: "custom code is reserved"}
 	ErrCustomCodeAlreadyExists     = &ServiceError{Message: "custom code already exists"}

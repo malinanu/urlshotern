@@ -38,9 +38,9 @@ import {
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
-// Mirrors the backend rule (validateCustomCode): 3-10 base62 characters.
-const CUSTOM_SLUG_PATTERN = /^[A-Za-z0-9]{3,10}$/;
-const CUSTOM_SLUG_RULE = 'Custom slugs must be 3–10 letters or numbers, with no spaces, hyphens or symbols.';
+// Mirrors the backend rule (validateCustomCode): 3-15 base62 characters.
+const CUSTOM_SLUG_PATTERN = /^[A-Za-z0-9]{3,15}$/;
+const CUSTOM_SLUG_RULE = 'Custom slugs must be 3–15 letters or numbers, with no spaces, hyphens or symbols.';
 
 // The API returns { error: <code>, message }. Codes are for machines, and some
 // messages are raw server errors, so only show text written for people.
@@ -937,10 +937,10 @@ function DashboardContent() {
                           <p
                             id="custom-slug-hint"
                             className={`text-[11px] mt-1 ${
-                              customSlug.trim().length > 10 ? 'text-destructive' : 'text-muted-foreground'
+                              customSlug.trim().length > 15 ? 'text-destructive' : 'text-muted-foreground'
                             }`}
                           >
-                            3–10 letters or numbers ({customSlug.trim().length}/10)
+                            3–15 letters or numbers ({customSlug.trim().length}/15)
                           </p>
                         </div>
                         <div>

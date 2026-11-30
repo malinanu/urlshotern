@@ -118,7 +118,7 @@ func (p *PostgresStorage) initTables() error {
 	queries := []string{
 		`CREATE TABLE IF NOT EXISTS url_mappings (
 			id BIGINT PRIMARY KEY,
-			short_code VARCHAR(10) UNIQUE NOT NULL,
+			short_code VARCHAR(15) UNIQUE NOT NULL,
 			original_url TEXT NOT NULL,
 			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 			expires_at TIMESTAMP WITH TIME ZONE,
@@ -134,7 +134,7 @@ func (p *PostgresStorage) initTables() error {
 		`ALTER TABLE url_mappings ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255)`,
 		`CREATE TABLE IF NOT EXISTS click_events (
 			id BIGINT PRIMARY KEY,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			clicked_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 			ip_address INET,
 			user_agent TEXT,
@@ -575,7 +575,7 @@ func (p *PostgresStorage) initAdvancedAnalyticsTables() error {
 		// Enhanced geographic analytics table
 		`CREATE TABLE IF NOT EXISTS geographic_analytics (
 			id BIGSERIAL PRIMARY KEY,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			country_code CHAR(2),
 			country_name VARCHAR(100),
 			region VARCHAR(100),
@@ -597,7 +597,7 @@ func (p *PostgresStorage) initAdvancedAnalyticsTables() error {
 		// Enhanced device analytics table
 		`CREATE TABLE IF NOT EXISTS device_analytics (
 			id BIGSERIAL PRIMARY KEY,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			device_type VARCHAR(50), -- mobile, desktop, tablet
 			device_brand VARCHAR(50), -- Apple, Samsung, etc.
 			device_model VARCHAR(100),
@@ -624,7 +624,7 @@ func (p *PostgresStorage) initAdvancedAnalyticsTables() error {
 		// Time-based analytics table
 		`CREATE TABLE IF NOT EXISTS time_analytics (
 			id BIGSERIAL PRIMARY KEY,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			click_date DATE NOT NULL,
 			hour_of_day INTEGER CHECK (hour_of_day >= 0 AND hour_of_day <= 23),
 			day_of_week INTEGER CHECK (day_of_week >= 0 AND day_of_week <= 6), -- 0=Sunday
@@ -648,7 +648,7 @@ func (p *PostgresStorage) initAdvancedAnalyticsTables() error {
 		// Enhanced referrer analytics table
 		`CREATE TABLE IF NOT EXISTS referrer_analytics (
 			id BIGSERIAL PRIMARY KEY,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			referrer_domain VARCHAR(255),
 			referrer_url TEXT,
 			referrer_type VARCHAR(50), -- social, search, direct, email, etc.
@@ -692,7 +692,7 @@ func (p *PostgresStorage) initAdvancedAnalyticsTables() error {
 		// Conversions tracking table
 		`CREATE TABLE IF NOT EXISTS conversions (
 			id BIGSERIAL PRIMARY KEY,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			goal_id BIGINT NOT NULL,
 			conversion_id VARCHAR(100) UNIQUE NOT NULL, -- unique identifier for deduplication
 			conversion_type VARCHAR(50) NOT NULL,
@@ -765,7 +765,7 @@ func (p *PostgresStorage) initAdvancedAnalyticsTables() error {
 		`CREATE TABLE IF NOT EXISTS attribution_touchpoints (
 			id BIGSERIAL PRIMARY KEY,
 			session_id VARCHAR(100) NOT NULL,
-			short_code VARCHAR(10) NOT NULL,
+			short_code VARCHAR(15) NOT NULL,
 			user_ip INET,
 			user_agent TEXT,
 			referrer TEXT,
@@ -785,7 +785,7 @@ func (p *PostgresStorage) initAdvancedAnalyticsTables() error {
 		// AI Insights table — one active insight per type per link
 		`CREATE TABLE IF NOT EXISTS ai_insights (
 			id            BIGSERIAL PRIMARY KEY,
-			short_code    VARCHAR(10) NOT NULL REFERENCES url_mappings(short_code) ON DELETE CASCADE,
+			short_code    VARCHAR(15) NOT NULL REFERENCES url_mappings(short_code) ON DELETE CASCADE,
 			user_id       BIGINT REFERENCES users(id),
 			insight_type  VARCHAR(50) NOT NULL,
 			content       TEXT NOT NULL,
