@@ -38,6 +38,31 @@ import {
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
+// Mirrors the backend rule (validateCustomCode): 3-10 base62 characters.
+const CUSTOM_SLUG_PATTERN = /^[A-Za-z0-9]{3,10}$/;
+const CUSTOM_SLUG_RULE = 'Custom slugs must be 3–10 letters or numbers, with no spaces, hyphens or symbols.';
+
+// The API returns { error: <code>, message }. Codes are for machines, and some
+// messages are raw server errors, so only show text written for people.
+const FRIENDLY_API_ERRORS: Record<string, string> = {
+  invalid_url: "That link can't be shortened. Check it's a complete web address (like https://example.com) and not already a Trunc short link.",
+  invalid_custom_code: CUSTOM_SLUG_RULE,
+  custom_code_unavailable: "That custom slug isn't available. Please try a different one.",
+  authentication_required: 'Your session has expired. Please sign in again.',
+};
+// Codes whose message the backend writes for end users (limits, flagged URLs, domain checks).
+const USER_FACING_MESSAGE_CODES = new Set(['usage_limit_exceeded', 'anonymous_limit_reached', 'bad_request']);
+
+function friendlyApiError(errData: { error?: string; message?: string } | null, fallback: string): string {
+  const code = errData?.error;
+  if (code && FRIENDLY_API_ERRORS[code]) return FRIENDLY_API_ERRORS[code];
+  const message = errData?.message?.trim();
+  if (code && USER_FACING_MESSAGE_CODES.has(code) && message) {
+    return message.charAt(0).toUpperCase() + message.slice(1);
+  }
+  return fallback;
+}
+
 interface URLData {
   id: number;
   short_code: string;
@@ -187,7 +212,8 @@ function DashboardContent() {
   const [showAdvancedCreate, setShowAdvancedCreate] = useState(false);
   const [isCreatingLink, setIsCreatingLink] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [createSuccessMsg, setCreateSuccessMsg] = useState<string | null>(null);
+  const [createdShortUrl, setCreatedShortUrl] = useState<string | null>(null);
+  const [createdLinkCopied, setCreatedLinkCopied] = useState(false);
 
   // Sync ?tab=qr or ?tab=short from URL
   const tabParam = searchParams.get('tab');
@@ -389,9 +415,15 @@ function DashboardContent() {
       return;
     }
 
+    if (customSlug.trim() && !CUSTOM_SLUG_PATTERN.test(customSlug.trim())) {
+      setCreateError(CUSTOM_SLUG_RULE);
+      return;
+    }
+
     setIsCreatingLink(true);
     setCreateError(null);
-    setCreateSuccessMsg(null);
+    setCreatedShortUrl(null);
+    setCreatedLinkCopied(false);
 
     const token = getAccessToken();
     const headers: Record<string, string> = {
@@ -414,7 +446,7 @@ function DashboardContent() {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        throw new Error(errData?.error || errData?.message || 'Failed to shorten URL');
+        throw new Error(friendlyApiError(errData, "We couldn't create your link right now. Please try again."));
       }
 
       const createdUrl: URLData = await res.json();
@@ -437,7 +469,7 @@ function DashboardContent() {
       setCustomSlug('');
       setPasswordProtection('');
       setShowAdvancedCreate(false);
-      setCreateSuccessMsg(`Link created successfully: ${createdUrl.short_url}`);
+      setCreatedShortUrl(createdUrl.short_url);
 
       // If user checked QR code generation or was on the QR tab, open modal immediately
       if (generateQrChecked || heroTab === 'qr') {
@@ -452,6 +484,17 @@ function DashboardContent() {
       setCreateError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setIsCreatingLink(false);
+    }
+  };
+
+  const copyCreatedLink = async () => {
+    if (!createdShortUrl) return;
+    try {
+      await navigator.clipboard.writeText(createdShortUrl);
+      setCreatedLinkCopied(true);
+      setTimeout(() => setCreatedLinkCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy to clipboard:', err);
     }
   };
 
@@ -533,7 +576,7 @@ function DashboardContent() {
         setEditError(null);
       } else {
         const errData = await response.json().catch(() => null);
-        setEditError(errData?.error || errData?.message || 'Failed to update URL. Please try again.');
+        setEditError(friendlyApiError(errData, 'Failed to update URL. Please try again.'));
       }
     } catch (error) {
       console.error('Error updating URL:', error);
@@ -887,9 +930,18 @@ function DashboardContent() {
                             type="text"
                             value={customSlug}
                             onChange={(e) => setCustomSlug(e.target.value)}
-                            placeholder="e.g. launch-party"
+                            placeholder="e.g. launch2026"
+                            aria-describedby="custom-slug-hint"
                             className="w-full px-3 py-2 rounded-xl text-xs bg-surface-container dark:bg-zinc-900 border border-outline-variant/30 text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono"
                           />
+                          <p
+                            id="custom-slug-hint"
+                            className={`text-[11px] mt-1 ${
+                              customSlug.trim().length > 10 ? 'text-destructive' : 'text-muted-foreground'
+                            }`}
+                          >
+                            3–10 letters or numbers ({customSlug.trim().length}/10)
+                          </p>
                         </div>
                         <div>
                           <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
@@ -909,19 +961,54 @@ function DashboardContent() {
 
                   {/* Feedback notices */}
                   {createError && (
-                    <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center justify-between">
+                    <div role="alert" className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center justify-between gap-3">
                       <span>{createError}</span>
-                      <button type="button" onClick={() => setCreateError(null)}>
+                      <button type="button" onClick={() => setCreateError(null)} aria-label="Dismiss error" className="shrink-0">
                         <XMarkIcon className="w-4 h-4" />
                       </button>
                     </div>
                   )}
-                  {createSuccessMsg && (
-                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center justify-between">
-                      <span className="font-mono">{createSuccessMsg}</span>
-                      <button type="button" onClick={() => setCreateSuccessMsg(null)}>
-                        <XMarkIcon className="w-4 h-4" />
-                      </button>
+                  {createdShortUrl && (
+                    <div role="status" className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        <CheckIcon className="w-4 h-4 stroke-[2.5]" />
+                        <span>Link created:</span>
+                      </span>
+                      <a
+                        href={createdShortUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono font-bold hover:underline break-all min-w-0 order-last basis-full sm:order-none sm:basis-0 sm:flex-1"
+                      >
+                        {createdShortUrl}
+                      </a>
+                      <div className="flex items-center gap-2 shrink-0 ml-auto">
+                        <button
+                          type="button"
+                          onClick={copyCreatedLink}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                            createdLinkCopied
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-surface-container dark:bg-zinc-800 hover:bg-surface-container-high text-foreground border border-outline-variant/30'
+                          }`}
+                          title="Copy short link"
+                        >
+                          {createdLinkCopied ? (
+                            <>
+                              <CheckIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardDocumentIcon className="w-3.5 h-3.5" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        <button type="button" onClick={() => setCreatedShortUrl(null)} aria-label="Dismiss">
+                          <XMarkIcon className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   )}
                 </form>
