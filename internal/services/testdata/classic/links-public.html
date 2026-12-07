@@ -73,6 +73,17 @@ img{max-width:100%;display:block}
 .badge{text-align:center;margin-top:20px}
 .badge a{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--card);color:var(--text);font-size:12px;text-decoration:none;box-shadow:var(--shadow)}
 .empty{text-align:center;color:var(--muted)}
+/* Wide screens: show the page as it looks on a phone, a full-height column on a
+   darker shade of the page's own background. Phones are unaffected. */
+@media (min-width:700px){
+html{min-height:100%;background:#d6d8dd;background:color-mix(in oklab,var(--bg) 86%,#000)}
+html:has(body.s-board),html:has(body.s-flyer),html:has(body.s-programme){background:color-mix(in oklab,var(--card) 86%,#000)}
+html:has(body.s-letterpress){background:color-mix(in oklab,var(--accent-12) 86%,#000)}
+html:has(body.s-card){background:#07080b}
+html body{max-width:440px;min-height:calc(100vh - 64px);margin:32px auto;border-radius:28px;overflow:hidden;position:relative;container-type:inline-size;background-attachment:scroll;box-shadow:0 0 0 1px rgba(127,127,127,.18),0 28px 70px -24px rgba(0,0,0,.55)}
+html body.s-card{min-height:calc(100vh - 64px)}
+.bg-image,.bg-overlay{position:absolute}
+}
 :root{--bg:#134e5e;--card:#f8faf5;--accent:#166534;--accent-text:#ffffff;--text:#14251b;--muted:#5d6961;--soft:#e1ebe2;--line:#d6dad4;--font:Georgia, Cambria, "Times New Roman", Times, serif;--radius:999px;--card-radius:32px;--shadow:0 20px 50px rgba(0,0,0,.30);--avatar-border:6px;--overlay:0}body{background-image:radial-gradient(circle at 50% 0%, #134e5e, #71b280);background-attachment:fixed}</style>
 </head>
 <body>

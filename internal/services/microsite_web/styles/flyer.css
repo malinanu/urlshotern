@@ -9,7 +9,7 @@ body.s-flyer{background:var(--card);color:var(--text)}
 .s-flyer .profile{display:grid;grid-template-columns:1fr auto;grid-template-areas:"name av" "role av" "bio bio";column-gap:14px;align-items:center;text-align:left}
 .s-flyer .avatar{grid-area:av;width:64px;height:64px;border-radius:50%;border:3px solid var(--accent-text)}
 .s-flyer .avatar-fallback{background:var(--accent-text);color:var(--accent);font-size:28px}
-.s-flyer .profile h1{grid-area:name;margin:0;font-size:clamp(40px,13vw,64px);font-weight:800;line-height:.9;text-transform:uppercase;letter-spacing:-.01em;color:var(--accent-text);text-wrap:balance}
+.s-flyer .profile h1{grid-area:name;margin:0;font-size:clamp(40px,13cqi,64px);font-weight:800;line-height:.9;text-transform:uppercase;letter-spacing:-.01em;color:var(--accent-text);text-wrap:balance}
 .s-flyer .verified{color:var(--accent-text)}
 .s-flyer .pronouns,.s-flyer .company-logo{display:none}
 .s-flyer .role,.s-flyer .location{grid-area:role;color:var(--accent-text);font-size:17px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}

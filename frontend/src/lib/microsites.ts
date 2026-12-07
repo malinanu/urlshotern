@@ -11,6 +11,18 @@ import type { CardTemplateId } from '@/components/micropages/cards/types';
 /** Build-time switch; mirrors the backend ENABLE_MICROSITES flag. */
 export const MICROSITES_ENABLED = process.env.NEXT_PUBLIC_ENABLE_MICROSITES === 'true';
 
+/**
+ * sandbox value for iframes that show a page rendered by our own Go renderer
+ * (editor preview, list thumbnails, template previews).
+ *
+ * Scripts, forms, popups and navigation stay blocked: never add allow-scripts
+ * here. allow-same-origin lets the frame keep the site's origin, so its images
+ * and fonts (/uploads, /m-static) load as same-origin requests, exactly as on
+ * the live page. With a fully opaque origin those requests are cross-site, and
+ * uploaded photos and logos failed to show in some browsers.
+ */
+export const PAGE_PREVIEW_SANDBOX = 'allow-same-origin';
+
 export type BlockType =
   | 'profile_header'
   | 'vcard_action'

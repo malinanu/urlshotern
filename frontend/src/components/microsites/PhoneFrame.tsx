@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { PAGE_PREVIEW_SANDBOX } from '@/lib/microsites';
 import { cachedHtml, loadHtml } from '@/lib/thumbnails';
 
 const RENDER_WIDTH = 390;
 
 /**
  * A rendered page shown at phone width and scaled down, inside a sandboxed
- * srcdoc iframe (no scripts, no same-origin access, no pointer events). The
+ * srcdoc iframe (no scripts, see PAGE_PREVIEW_SANDBOX; no pointer events). The
  * HTML loads when the frame scrolls near the viewport.
  */
 export default function PhoneFrame({
@@ -89,7 +90,7 @@ export default function PhoneFrame({
           <iframe
             title=""
             srcDoc={html}
-            sandbox=""
+            sandbox={PAGE_PREVIEW_SANDBOX}
             tabIndex={-1}
             scrolling="no"
             className="w-full h-full border-0 pointer-events-none select-none"
