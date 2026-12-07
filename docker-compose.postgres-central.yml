@@ -1,0 +1,46 @@
+# Central PostgreSQL, as a Portainer stack with no public port.
+#
+# This replaces the postgresql-central container that was started by hand with
+# "docker run ... -p 5432:5432", which publishes Postgres on every network
+# interface of the server. Same container name and same data directory, so
+# apps keep connecting to postgresql-central:5432 and keep all their data,
+# but only containers on the networks below can reach it.
+#
+# Do not deploy this while the old container is running: both would use the
+# same data directory. Follow Part 7 of
+# docs/deployment/PRIVATE_NETWORK_AND_CENTRAL_REDIS.md.
+#
+# Stack environment variables:
+#   POSTGRES_IMAGE_TAG  the tag the old container runs (Portainer shows it on
+#                       the container page), e.g. 15-alpine. Same major
+#                       version only: 15 data cannot be opened by 16.
+#   POSTGRES_DATA_DIR   the host folder the old container mounts at
+#                       /var/lib/postgresql/data, e.g. /opt/postgresql/data.
+#
+# There is deliberately no POSTGRES_PASSWORD here. It is only used to create a
+# brand new database, and without it Postgres refuses to start on an empty
+# folder. So if POSTGRES_DATA_DIR is wrong, you get an error instead of a new,
+# empty database.
+
+services:
+  postgresql-central:
+    image: postgres:${POSTGRES_IMAGE_TAG:?Set POSTGRES_IMAGE_TAG to the tag the old container runs}
+    container_name: postgresql-central
+    volumes:
+      - ${POSTGRES_DATA_DIR:?Set POSTGRES_DATA_DIR to the old container's data folder}:/var/lib/postgresql/data
+    networks:
+      - internal-services
+      # Keep until every app that uses Postgres has joined internal-services.
+      - shared-db-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  internal-services:
+    external: true
+  shared-db-network:
+    external: true

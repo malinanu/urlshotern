@@ -1,0 +1,42 @@
+# Central Redis: one Redis server for every service on this machine
+# (trunc.site and anything else), running as its own Portainer stack so that
+# redeploying an app never restarts Redis.
+#
+# It is private: no published ports, and it sits only on the
+# "internal-services" network, which has no route to the internet. Only
+# containers that you attach to that network can reach it, at
+# redis-central:6379, with the password below.
+#
+# Before the first deploy:
+#   1. Create the internal-services network once (Portainer: Networks > Add
+#      network, with "Restrict external access to the network" turned on).
+#   2. Set REDIS_PASSWORD in this stack's environment variables. Use letters
+#      and digits only, e.g. the output of: openssl rand -hex 32
+# Full steps: docs/deployment/PRIVATE_NETWORK_AND_CENTRAL_REDIS.md
+
+services:
+  redis-central:
+    image: redis:7-alpine
+    container_name: redis-central
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in the stack environment variables}
+    environment:
+      # redis-cli reads this, so the healthcheck and the Portainer console
+      # can run redis-cli without typing the password.
+      - REDISCLI_AUTH=${REDIS_PASSWORD}
+    volumes:
+      - redis-central-data:/data
+    networks:
+      - internal-services
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+networks:
+  internal-services:
+    external: true
+
+volumes:
+  redis-central-data:
