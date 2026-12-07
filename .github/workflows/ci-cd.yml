@@ -51,6 +51,12 @@ jobs:
       with:
         go-version: ${{ env.GO_VERSION }}
 
+    # scripts/run-migrations.sh tracks migrations by number only, so a second
+    # _up.sql file with a used number is silently skipped on existing databases.
+    # Standard library only, so it runs before dependencies are installed.
+    - name: Check migration numbers are unique
+      run: go test -count=1 -v -run 'TestMigrationNumbersAreUnique|TestCheckNumbering' ./internal/migrations/
+
     - name: Set up Node.js
       uses: actions/setup-node@v4
       with:
