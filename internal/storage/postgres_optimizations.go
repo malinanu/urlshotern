@@ -36,15 +36,17 @@ func (p *PostgresStorage) BatchInsertClickEvents(ctx context.Context, events []*
 	}
 	defer stmt.Close()
 
-	// Add all events to the batch
+	// Add all events to the batch. One row Postgres rejects fails the whole
+	// COPY, so every event's headers are clamped.
 	for _, event := range events {
+		userAgent, referrer := clickHeaders(event)
 		_, err = stmt.Exec(
 			event.ID,
 			event.ShortCode,
 			event.ClickedAt,
 			event.IPAddress,
-			event.UserAgent,
-			event.Referrer,
+			userAgent,
+			referrer,
 			event.CountryCode,
 		)
 		if err != nil {
@@ -272,13 +274,14 @@ func (p *PostgresStorage) PreparedInsertClickEvent(ctx context.Context, event *m
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 	`
 
+	userAgent, referrer := clickHeaders(event)
 	_, err := p.db.ExecContext(ctx, query,
 		event.ID,
 		event.ShortCode,
 		event.ClickedAt,
 		event.IPAddress,
-		event.UserAgent,
-		event.Referrer,
+		userAgent,
+		referrer,
 		event.CountryCode,
 		event.IsBot,
 		event.IsUnique,

@@ -1,0 +1,15 @@
+-- Migration 052: Drop the B-tree indexes on click_events.user_agent and
+-- click_events.referrer (DOWN)
+--
+-- Intentionally does nothing. The two indexes are the bug 052 fixes: with them
+-- in place, any click whose User-Agent or Referer is longer than about 2.7 KB
+-- fails to insert. Recreating them can also fail outright, because rows longer
+-- than that can be stored once the indexes are gone (for example by a build
+-- from before the length cap in internal/storage/click_text.go).
+--
+-- If they are needed anyway, run by hand, outside a transaction:
+--   CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_click_events_referrer
+--       ON click_events(short_code, referrer) WHERE referrer IS NOT NULL;
+--   CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_click_events_user_agent
+--       ON click_events(short_code, user_agent) WHERE user_agent IS NOT NULL;
+SELECT 1;

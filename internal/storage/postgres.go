@@ -1243,8 +1243,9 @@ func (p *PostgresStorage) SaveClickEvent(event *models.ClickEvent) error {
 		INSERT INTO click_events (id, short_code, clicked_at, ip_address, user_agent, referrer, country_code, is_bot, is_unique, ip_hash)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 	`
+	userAgent, referrer := clickHeaders(event)
 	_, err := p.db.Exec(query, event.ID, event.ShortCode, event.ClickedAt,
-		event.IPAddress, event.UserAgent, event.Referrer, event.CountryCode,
+		event.IPAddress, userAgent, referrer, event.CountryCode,
 		event.IsBot, event.IsUnique, event.IPHash)
 
 	if err != nil {
