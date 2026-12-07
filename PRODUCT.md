@@ -35,7 +35,7 @@ The page, its short link, its QR code and its analytics live in the same place. 
 
 - Blocks are structured data, never raw HTML or CSS. Themes are validated tokens (colors, enumerated fonts, shapes) rendered server-side.
 - Fonts must be self-hosted (no third-party font services). Any language may appear: owners write in many scripts, so every face needs robust fallbacks for non-Latin text.
-- Plans: Free (1 page, Trunc badge), Pro (10 pages), Ultra (unlimited, badge removable). Forms are Pro and Ultra only.
+- Plans: Free (1 page, Trunc badge), Premium (10 pages), Growth and Enterprise (unlimited, badge removable). Forms are Premium, Growth and Enterprise only.
 - Pages must stay fast on mobile networks and work without JavaScript; scripts are progressive enhancement.
 
 ## Brand Commitments

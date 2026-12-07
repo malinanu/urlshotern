@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ComputerDesktopIcon, DevicePhoneMobileIcon, DeviceTabletIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_ENDPOINTS } from '@/lib/api-config';
-import { apiFetch, describeValidation, type MicrositeContent } from '@/lib/microsites';
+import { PAGE_PREVIEW_SANDBOX, apiFetch, describeValidation, type MicrositeContent } from '@/lib/microsites';
 
 type Device = 'mobile' | 'tablet' | 'desktop';
 const WIDTHS: Record<Device, number> = { mobile: 390, tablet: 768, desktop: 1280 };
@@ -19,9 +19,9 @@ interface Props {
 
 /**
  * Live preview: the draft is rendered by the same Go renderer that serves the
- * public page and shown in a sandboxed srcdoc iframe (no scripts, no same-origin
- * access), so preview and published output cannot drift and page styles can't
- * leak into the dashboard.
+ * public page and shown in a sandboxed srcdoc iframe (no scripts; see
+ * PAGE_PREVIEW_SANDBOX), so preview and published output cannot drift and page
+ * styles can't leak into the dashboard.
  */
 export default function PreviewFrame({ title, slug, content, reserve = 0 }: Props) {
   const { getAccessToken } = useAuth();
@@ -111,7 +111,7 @@ export default function PreviewFrame({ title, slug, content, reserve = 0 }: Prop
             style={{ width, height, transform: `scale(${scale})` }}
           >
             {html ? (
-              <iframe title="Page preview" srcDoc={html} sandbox="" className="w-full h-full border-0" />
+              <iframe title="Page preview" srcDoc={html} sandbox={PAGE_PREVIEW_SANDBOX} className="w-full h-full border-0" />
             ) : (
               <div className="w-full h-full animate-pulse bg-surface-container dark:bg-zinc-900" />
             )}

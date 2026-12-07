@@ -219,7 +219,7 @@ Exactly one `h1` per page: the owner's name, or the shop name on the flyer. The 
 
 ## Layout
 
-Mobile first at 390px with an 18px gutter; the same column centers on desktop (max 620px on the flyer, a card width on letterpress). Styled pages group blocks into a **lead** (the first viewport's promise) and a **body**:
+Mobile first at 390px with an 18px gutter. From 700px wide the page is shown exactly as on a phone: `body` becomes a 440px, full-height column with 28px corners, a hairline ring and a soft offset shadow, centred on a darker shade (86% mix with black) of that style's own ground (`--bg` for classic, `--card` for board, flyer and programme, `--accent-12` for letterpress, near-black for digital cards). The column is a size container, so `clamp(…cqi…)` type sizes follow it as they follow a phone's width; a background photo stays inside it. Styled pages group blocks into a **lead** (the first viewport's promise) and a **body**:
 
 - Letterpress: the front of the card is the profile run up to Save Contact; everything after is the back.
 - Board: the header plate is the profile; the link list is the board.
@@ -252,7 +252,7 @@ Corners follow the medium: the card has a 12px radius and a square foot bar; the
 Videos, Spotify and the OpenStreetMap embed render as **click-to-load facades**: a poster or label plus a play affordance. The player iframe (youtube-nocookie, player.vimeo.com, open.spotify.com, www.openstreetmap.org) is created only when tapped. The page's Content-Security-Policy allows exactly those four frame origins.
 
 ### Forms
-Newsletter and contact forms post without JavaScript and come back with an inline thank-you or a `role="alert"` message. They have a hidden honeypot and a signed render-time token. Pro and Ultra plans only.
+Newsletter and contact forms post without JavaScript and come back with an inline thank-you or a `role="alert"` message. They have a hidden honeypot and a signed render-time token. Premium, Growth and Enterprise plans only.
 
 ## Do's and Don'ts
 
@@ -266,7 +266,7 @@ Newsletter and contact forms post without JavaScript and come back with an inlin
 - Don't put text on a gradient; split the paint into layers.
 - Don't use eyebrow labels, colored side-borders as accents, or icon tiles behind contact actions.
 - Don't draw organic shapes with many-vertex `clip-path`; use geometry.
-- Don't change the classic style's output: existing pages must render byte-identical (guarded by golden tests in `internal/services/testdata/classic/`).
+- Don't change the classic style's output by accident: the golden tests in `internal/services/testdata/classic/` must pass. Deliberate changes regenerate them with `-update-golden` and show the diff in review (so far: the wide-screen column, which adds CSS only and leaves phones pixel-identical).
 
 ## Deviations from the direction contracts
 
