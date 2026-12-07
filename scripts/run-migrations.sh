@@ -26,9 +26,9 @@ echo "✅ Database is ready!"
 # Try to grant necessary permissions (PostgreSQL 15+ requires explicit grants)
 # This is optional and will be skipped if we don't have postgres superuser access
 echo "🔑 Attempting to grant schema permissions..."
-if PGPASSWORD=$POSTGRES_PASSWORD psql -h "$DB_HOST" -p "$DB_PORT" -U "postgres" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO $DB_USER;" 2>/dev/null; then
+if PGPASSWORD=$POSTGRES_PASSWORD psql -w -h "$DB_HOST" -p "$DB_PORT" -U "postgres" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO $DB_USER;" 2>/dev/null; then
     echo "   ✅ Granting permissions as postgres superuser..."
-    PGPASSWORD=$POSTGRES_PASSWORD psql -h "$DB_HOST" -p "$DB_PORT" -U "postgres" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<-EOSQL 2>/dev/null
+    PGPASSWORD=$POSTGRES_PASSWORD psql -w -h "$DB_HOST" -p "$DB_PORT" -U "postgres" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<-EOSQL 2>/dev/null
 	GRANT CREATE ON SCHEMA public TO $DB_USER;
 	GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO $DB_USER;
 	GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO $DB_USER;
@@ -52,6 +52,29 @@ PGPASSWORD=$DB_PASSWORD psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_N
 	    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	);
 EOSQL
+
+# A brand-new, empty database has no base tables, and the migrations assume
+# them: 001 already references users. docker-compose loads configs/database.sql
+# through docker-entrypoint-initdb.d, and the app creates its own tables only
+# after migrations, so a database created empty (like urlshortener_db on the
+# central Postgres) needs the base schema first. Load it only when the
+# database is untouched: no users table and nothing in schema_migrations. A
+# database that has ever been migrated, or that the app has started against,
+# skips this.
+BASE_SCHEMA_FILE="${BASE_SCHEMA_FILE:-$MIGRATIONS_DIR/../database.sql}"
+IS_NEW_DATABASE=$(PGPASSWORD=$DB_PASSWORD psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -tA -c "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations) AND to_regclass('users') IS NULL;")
+if [ "$IS_NEW_DATABASE" = "t" ]; then
+    echo "🆕 New, empty database: loading the base schema from $BASE_SCHEMA_FILE"
+    if [ ! -f "$BASE_SCHEMA_FILE" ]; then
+        echo "   ❌ Base schema not found. Set BASE_SCHEMA_FILE to configs/database.sql."
+        exit 1
+    fi
+    if ! PGPASSWORD=$DB_PASSWORD psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -q -1 -f "$BASE_SCHEMA_FILE"; then
+        echo "   ❌ Loading the base schema failed!"
+        exit 1
+    fi
+    echo "   ✅ Base schema loaded"
+fi
 
 # Get list of applied migrations
 APPLIED_MIGRATIONS=$(PGPASSWORD=$DB_PASSWORD psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -t -c "SELECT version FROM schema_migrations ORDER BY version;")

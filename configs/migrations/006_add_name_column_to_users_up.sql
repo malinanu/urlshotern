@@ -7,10 +7,21 @@
 -- Add the name column (nullable initially)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(100);
 
--- Populate name from first_name and last_name
-UPDATE users
-SET name = CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))
-WHERE name IS NULL AND (first_name IS NOT NULL OR last_name IS NOT NULL);
+-- Populate name from first_name and last_name, on schemas that have them.
+-- configs/database.sql and the app's own users table have only "name", so a
+-- new database skips this (guard added 2026-12-07; 006 is recorded on every
+-- existing database, so this file does not run there again).
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'first_name')
+       AND EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'last_name') THEN
+        UPDATE users
+        SET name = CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))
+        WHERE name IS NULL AND (first_name IS NOT NULL OR last_name IS NOT NULL);
+    END IF;
+END $$;
 
 -- Set name to email username for users without first/last name
 UPDATE users

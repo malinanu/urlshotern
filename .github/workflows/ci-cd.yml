@@ -214,10 +214,74 @@ jobs:
         sarif_file: 'trivy-results.sarif'
       if: always()
 
+  # Existing databases only ever run the newest migrations, so nothing else
+  # notices when the chain no longer works from scratch: a new deployment, a
+  # new developer or a rebuilt server then fails at container start, because
+  # migrations must succeed before the app starts. This builds two brand-new
+  # databases (empty, and with configs/database.sql preloaded as docker-compose
+  # does), runs scripts/run-migrations.sh and then the app's startup DDL.
+  fresh-database:
+    name: Fresh Database Migrations
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: ${{ env.GO_VERSION }}
+
+    - name: Cache Go modules
+      uses: actions/cache@v3
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
+    - name: Install PostgreSQL client
+      run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+
+    # The app's role owns its databases but is not a superuser, as on a
+    # shared Postgres, so a migration that needs superuser rights fails here.
+    - name: Create the app's database role
+      env:
+        PGPASSWORD: postgres
+      run: psql -w -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE urlshortener LOGIN PASSWORD 'test'"
+
+    - name: Migrate brand-new databases and run the app's startup DDL
+      env:
+        DB_HOST: localhost
+        DB_PORT: 5432
+        DB_USER: urlshortener
+        DB_PASSWORD: test
+        ADMIN_USER: postgres
+        ADMIN_PASSWORD: postgres
+      run: sh scripts/test-fresh-database.sh
+
   build:
     name: Build Application
     runs-on: ubuntu-latest
-    needs: [test, lint]
+    needs: [test, lint, fresh-database]
     
     steps:
     - uses: actions/checkout@v4
