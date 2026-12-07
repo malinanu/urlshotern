@@ -301,8 +301,8 @@ export default function URLShortener({ onUrlCreated }: URLShortenerProps) {
                         type="text"
                         value={customCode}
                         onChange={(e) => setCustomCode(e.target.value)}
-                        placeholder="e.g. my-link"
-                        maxLength={20}
+                        placeholder="e.g. summersale"
+                        maxLength={15}
                         className="w-full px-3 py-2 text-sm border border-input bg-background text-foreground rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
                       />
                     </div>

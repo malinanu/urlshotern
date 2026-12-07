@@ -52,9 +52,13 @@ services:
       - DB_SSLMODE=disable
       - POSTGRES_PASSWORD=${DB_PASSWORD:-URLShortenerSecurePassword123!}
 
-      # Redis Configuration
-      - REDIS_HOST=urlshortener-redis
+      # Redis Configuration: the central Redis stack (docker-compose.redis-central.yml),
+      # reached over the private internal-services network. REDIS_PASSWORD must
+      # match that stack's. Keep REDIS_DB at 0, where trunc.site's data is.
+      - REDIS_HOST=${REDIS_HOST:-redis-central}
       - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD to the central Redis password}
+      - REDIS_DB=${REDIS_DB:-0}
 
       # Polar Configuration (Optional)
       - POLAR_ACCESS_TOKEN=${POLAR_ACCESS_TOKEN:-}
@@ -104,11 +108,10 @@ services:
     volumes:
       - microsite-uploads:/app/uploads
 
-    depends_on:
-      - redis
     networks:
-      - shared-db-network # Connect to shared PostgreSQL
-      - urlshortener-network # Connect to Redis
+      - shared-db-network # Shared PostgreSQL (postgresql-central)
+      - internal-services # Private network: central Redis (and Postgres once moved)
+      - urlshortener-network # Internet access (SMTP, OAuth, APIs) and the published port
     restart: unless-stopped
     healthcheck:
       test: [ "CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/health" ]
@@ -117,22 +120,9 @@ services:
       retries: 3
       start_period: 90s
 
-  redis:
-    image: redis:7-alpine
-    container_name: urlshortener-redis
-    ports:
-      - "127.0.0.1:6380:6379" # Bind to localhost only, different port
-    volumes:
-      - redis-data:/data
-    networks:
-      - urlshortener-network
-    restart: unless-stopped
-    command: redis-server --appendonly yes
-    healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
-      interval: 10s
-      timeout: 3s
-      retries: 3
+  # Redis is no longer part of this stack: it runs on its own as the central
+  # Redis stack (docker-compose.redis-central.yml), shared with other services.
+  # See docs/deployment/PRIVATE_NETWORK_AND_CENTRAL_REDIS.md.
 
   adminer:
     image: adminer:latest
@@ -148,9 +138,10 @@ services:
 networks:
   shared-db-network:
     external: true # External network for centralized PostgreSQL
+  internal-services:
+    external: true # Private network with no internet route; created once in Portainer
   urlshortener-network:
     driver: bridge
 
 volumes:
-  redis-data:
   microsite-uploads:

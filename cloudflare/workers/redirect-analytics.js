@@ -26,8 +26,8 @@ export default {
       });
     }
 
-    // Extract short code (format: /abc123 - 4 to 10 alphanumeric characters)
-    const shortCodeMatch = pathname.match(/^\/([a-zA-Z0-9]{4,10})$/);
+    // Extract short code (format: /abc123 - 3 to 15 alphanumeric characters)
+    const shortCodeMatch = pathname.match(/^\/([a-zA-Z0-9]{3,15})$/);
 
     if (!shortCodeMatch) {
       // Not a short URL pattern, pass through to origin

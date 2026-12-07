@@ -1,4 +1,4 @@
--- Migration 048: Microsite published version (UP)
+-- Migration 050: Microsite published version (UP)
 --
 -- Purely additive. Records which draft version was last published, so the
 -- Pages list and editor can show "Unpublished changes" when the draft has been

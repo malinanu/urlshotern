@@ -68,7 +68,7 @@ const nextConfig: NextConfig = {
           destination: `${backendUrl}/health/:path*`,
         },
         {
-          source: '/:shortCode([a-zA-Z0-9]{6,10})',
+          source: '/:shortCode([a-zA-Z0-9]{3,15})',
           destination: `${backendUrl}/:shortCode`,
         },
       ];

@@ -427,7 +427,7 @@ func (s *OptimizedShortenerService) validateURL(rawURL string) error {
 
 // validateCustomCode validates custom short codes
 func (s *OptimizedShortenerService) validateCustomCode(code string) error {
-	if len(code) < 3 || len(code) > 10 {
+	if len(code) < 3 || len(code) > 15 {
 		return ErrInvalidCustomCodeLength
 	}
 
