@@ -57,7 +57,14 @@ Check the highest existing version:
 ls configs/migrations/*_up.sql | sort -V | tail -1
 ```
 
-Use the next sequential number (e.g., if last is `011`, use `012`).
+Use the next sequential number (e.g., if last is `011`, use `012`). Before you merge, check that no other open branch has taken the same number.
+
+**Every `_up.sql` file needs its own number.** `scripts/run-migrations.sh` records a migration in `schema_migrations` by its number only (`012`, not the file name). If two `_up.sql` files share a number, the one that reaches a database in a later deploy than its twin is skipped as "already applied", with no error. This is how production missed `031_fix_admin_cms_permissions` and `048_microsite_published_version` (see [Duplicate migration numbers](#duplicate-migration-numbers)).
+
+CI enforces this: `TestMigrationNumbersAreUnique` in `internal/migrations` fails when two `_up.sql` files share a number, and when a file name is not `NNN_lowercase_words_up.sql` with exactly three digits. Run it locally with:
+```bash
+go test ./internal/migrations/
+```
 
 ### 2. Create the Migration Files
 
@@ -178,7 +185,7 @@ docker exec docker-postgres-1 psql -U urlshortener -d urlshortener_db -c "SELECT
 ### ❌ DON'T:
 
 1. **Don't modify existing migrations** - Once applied in production, never change them
-2. **Don't skip version numbers** - Use sequential numbering
+2. **Don't skip or reuse version numbers** - Use sequential numbering; a reused number means one of the two files never runs on existing databases
 3. **Don't mix DDL and data changes** - Keep schema and data migrations separate
 4. **Don't use DROP TABLE without IF EXISTS** - Can cause issues on rollback
 5. **Don't forget foreign keys** - Maintain referential integrity
@@ -276,6 +283,31 @@ docker-compose -f docker/docker-compose.yml up -d
 | 009 | Add verification tables | 2025-12-23 |
 | 010 | Fix user_sessions table | 2025-12-23 |
 | 011 | Add custom_alias to url_mappings | 2025-12-23 |
+
+## Duplicate migration numbers
+
+Before the CI check existed, four numbers were given to two `_up.sql` files each. Because the runner reads `schema_migrations` once before it starts, both files run when they reach a database in the same deploy; the second is skipped only when it arrives in a later deploy than its twin. Until 2026-02-12 the runner also did not stop on SQL errors, so a migration whose statements failed was still recorded as applied.
+
+The production database (`urlshortener_db` on the Oracle server) was created empty around 2026-02-07 and first migrated by the runner of that time. What that means for each pair:
+
+| Number | Files (first added → added later) | Production | Follow-up |
+|--------|-----------------------------------|------------|-----------|
+| 002 | `002_polar_integration` (2025-12-19) → `002_fix_api_keys_schema` (2025-12-24) | Both ran on the first deploy. Not skipped. | None needed |
+| 003 | `003_performance_optimization` (2025-12-19) → `003_fix_api_keys_id_type` (2025-12-24) | Both ran on the first deploy, but `003_performance_optimization` partly failed (errors were ignored then): `idx_click_events_recent` can never be created (`NOW()` in an index predicate), and the four analytics-table indexes need tables the app creates only after migrations run. | Deliberately none, see below |
+| 031 | `031_migrate_admins_to_rbac` (2026-02-15) → `031_fix_admin_cms_permissions` (2026-03-05) | `031` was recorded when the RBAC migration shipped (production was deployed often between the two dates), so **`031_fix_admin_cms_permissions` was almost certainly skipped**. The admin role then lacks its `cms.*` permissions; only legacy `is_admin` users get through, via the bypass in `RequirePermission`. | `051_reapply_admin_cms_permissions` |
+| 048 | `048_privacy_compliance` (2026-11-01) → `048_microsite_published_version` (2026-12-07) | **`048_microsite_published_version` was skipped**, so `microsites.published_version` is missing. | Renumbered to `050` (PR #101) |
+
+These conclusions come from git history, not from the live database. To confirm them, run the read-only check against production:
+```bash
+docker exec -i <postgres-container> psql -U <db-user> -d urlshortener_db < scripts/check-duplicate-migrations.sql
+```
+It prints when each duplicated number was recorded (compare with the dates above) and whether each file's schema and data effects are present.
+
+`003_performance_optimization` is not re-applied automatically because it is not safe to as written. Besides the index that can never be built, `idx_click_events_user_agent` and `idx_click_events_referrer` are B-tree indexes on unbounded `TEXT`: with them in place, a click whose User-Agent or Referer is a few KB of random text fails to insert ("index row size exceeds maximum"), and that click is lost. Building the remaining indexes at container start would also hold up the app's start for as long as the builds take. If those indexes are wanted, add them in a new migration (or by hand, `CONCURRENTLY`, off-peak) after checking that the queries use them.
+
+On a brand-new database the pairs behave differently from production: both files of each pair are new in the same run, so both run. Today that run stops at `003_performance_optimization` (the `NOW()` index), and a fresh database has further unrelated failures later in the chain, so building an empty database from the migrations alone does not currently work.
+
+002, 003 and 031 stay on the allowlist (`KnownDuplicates` in `internal/migrations/numbering.go`); 048 stopped being a duplicate when the Pages file was renamed to 050. Never rename the allowlisted files: their numbers are already recorded in `schema_migrations` on existing databases. Nothing may be added to the allowlist.
 
 ## See Also
 
