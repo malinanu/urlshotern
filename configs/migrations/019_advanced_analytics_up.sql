@@ -3,6 +3,30 @@
 -- Tables: touchpoint_attributions, attribution_model_performance, realtime_subscriptions, hourly/daily/weekly/monthly aggregations
 -- Dependencies: attribution_touchpoints, conversion_goals, conversions tables
 
+-- attribution_touchpoints is created by the app (initAdvancedAnalyticsTables in
+-- internal/storage/postgres.go), which runs after migrations. On a database
+-- the app has already started against it exists; on a brand-new database it
+-- does not yet, so create it here with the app's definition (the app's own
+-- CREATE TABLE IF NOT EXISTS and CREATE INDEX IF NOT EXISTS then find it in
+-- place). Added 2026-12-07; 019 is recorded on every existing database, so
+-- this file does not run there again.
+CREATE TABLE IF NOT EXISTS attribution_touchpoints (
+    id BIGSERIAL PRIMARY KEY,
+    session_id VARCHAR(100) NOT NULL,
+    short_code VARCHAR(10) NOT NULL,
+    user_ip INET,
+    user_agent TEXT,
+    referrer TEXT,
+    campaign_source VARCHAR(100),
+    campaign_medium VARCHAR(100),
+    campaign_name VARCHAR(100),
+    touchpoint_order INTEGER NOT NULL, -- 1st touch, 2nd touch, etc.
+    touchpoint_time TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    conversion_id VARCHAR(100), -- link to final conversion if exists
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    FOREIGN KEY (short_code) REFERENCES url_mappings(short_code) ON DELETE CASCADE
+);
+
 -- Touchpoint Attributions Table (for storing calculated attribution values)
 CREATE TABLE IF NOT EXISTS touchpoint_attributions (
     id BIGSERIAL PRIMARY KEY,

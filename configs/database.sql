@@ -5,8 +5,11 @@
 -- CREATE USER urlshortener WITH PASSWORD 'password';
 -- GRANT ALL PRIVILEGES ON DATABASE urlshortener_db TO urlshortener;
 
--- Connect to database
-\c urlshortener_db;
+-- Runs in whatever database psql is connected to: docker-entrypoint-initdb.d
+-- connects to POSTGRES_DB (urlshortener_db in every compose file), and
+-- scripts/run-migrations.sh loads this file into DB_NAME when that database is
+-- brand new. (It used to start with "\c urlshortener_db", which made it
+-- unusable for any other database name.)
 
 -- Create tables
 CREATE TABLE IF NOT EXISTS url_mappings (

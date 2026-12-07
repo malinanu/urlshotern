@@ -2,6 +2,18 @@
 -- Creates critical indexes for query optimization
 -- Uses CONCURRENTLY to avoid locking tables during index creation
 -- This file should be run during low-traffic hours or with manual downtime planning
+--
+-- Edited 2026-12-07 so that a brand-new database migrates cleanly. Number 003
+-- is recorded on every existing database (production included), so this file
+-- never runs there again and the edits only affect new databases. See
+-- "Migrating a brand-new database" in docs/DATABASE_MIGRATIONS.md.
+--   * idx_click_events_recent is gone: NOW() in an index predicate is always
+--     rejected ("functions in index predicate must be marked IMMUTABLE").
+--   * idx_click_events_referrer and idx_click_events_user_agent are gone:
+--     B-tree indexes on unbounded TEXT make a click with a User-Agent or
+--     Referer of a few KB fail to insert ("index row size exceeds maximum").
+--   * The analytics-table indexes are skipped when those tables do not exist
+--     yet; on a new database the app creates them after migrations run.
 
 -- ============================================================================
 -- CRITICAL INDEXES FOR HIGH-TRAFFIC QUERIES
@@ -38,30 +50,8 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS
     ON url_mappings(custom_domain, is_active)
     WHERE custom_domain IS NOT NULL;
 
--- Partial index for recent analytics (hot data)
--- Improves: Recent analytics queries (most common access pattern)
--- Expected improvement: 60-80% faster for recent data
--- Note: This index is smaller and more efficient than full click_events index
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    idx_click_events_recent
-    ON click_events(short_code, clicked_at DESC)
-    WHERE clicked_at > NOW() - INTERVAL '30 days';
-
--- Index for referrer lookups
--- Improves: Referrer analysis and attribution tracking
--- Expected improvement: 30-50% faster referrer queries
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    idx_click_events_referrer
-    ON click_events(short_code, referrer)
-    WHERE referrer IS NOT NULL;
-
--- Index for user agent analysis
--- Improves: Device type and browser analysis queries
--- Expected improvement: 30-50% faster device analytics
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    idx_click_events_user_agent
-    ON click_events(short_code, user_agent)
-    WHERE user_agent IS NOT NULL;
+-- (idx_click_events_recent, idx_click_events_referrer and
+-- idx_click_events_user_agent were removed; see the header.)
 
 -- Index for team-based queries
 -- Improves: Team dashboard, team analytics
@@ -75,33 +65,41 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS
 -- ANALYTICS TABLE INDEXES
 -- ============================================================================
 
--- Composite index for geographic analytics filtering
--- Improves: Geographic analytics queries
--- Expected improvement: 40-60% faster geographic queries
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    idx_geographic_analytics_lookup
-    ON geographic_analytics(short_code, country_code, created_at DESC);
+-- geographic_analytics, device_analytics, time_analytics and
+-- referrer_analytics are created by the app (internal/storage/postgres.go)
+-- after migrations run, so on a new database they do not exist yet. Plain
+-- CREATE INDEX, because CONCURRENTLY cannot run inside a DO block; it only
+-- matters on a table that already holds data.
+DO $$
+BEGIN
+    -- Geographic analytics filtering (40-60% faster geographic queries)
+    IF to_regclass('geographic_analytics') IS NOT NULL THEN
+        CREATE INDEX IF NOT EXISTS idx_geographic_analytics_lookup
+            ON geographic_analytics(short_code, country_code, created_at DESC);
+        ANALYZE geographic_analytics;
+    END IF;
 
--- Index for device type analysis
--- Improves: Device analytics queries
--- Expected improvement: 30-50% faster device queries
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    idx_device_analytics_device_type
-    ON device_analytics(short_code, device_type, created_at DESC);
+    -- Device type analysis (30-50% faster device queries)
+    IF to_regclass('device_analytics') IS NOT NULL THEN
+        CREATE INDEX IF NOT EXISTS idx_device_analytics_device_type
+            ON device_analytics(short_code, device_type, created_at DESC);
+        ANALYZE device_analytics;
+    END IF;
 
--- Index for time-based analytics
--- Improves: Heatmap and hourly analytics queries
--- Expected improvement: 40-60% faster time-based queries
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    idx_time_analytics_heatmap
-    ON time_analytics(short_code, click_date DESC, hour_of_day);
+    -- Heatmap and hourly analytics (40-60% faster time-based queries)
+    IF to_regclass('time_analytics') IS NOT NULL THEN
+        CREATE INDEX IF NOT EXISTS idx_time_analytics_heatmap
+            ON time_analytics(short_code, click_date DESC, hour_of_day);
+        ANALYZE time_analytics;
+    END IF;
 
--- Index for referrer analytics
--- Improves: Referrer analytics queries
--- Expected improvement: 30-50% faster referrer analytics
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    idx_referrer_analytics_lookup
-    ON referrer_analytics(short_code, referrer_domain);
+    -- Referrer analytics (30-50% faster referrer analytics)
+    IF to_regclass('referrer_analytics') IS NOT NULL THEN
+        CREATE INDEX IF NOT EXISTS idx_referrer_analytics_lookup
+            ON referrer_analytics(short_code, referrer_domain);
+        ANALYZE referrer_analytics;
+    END IF;
+END $$;
 
 -- ============================================================================
 -- STATISTICS UPDATE
@@ -111,10 +109,7 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS
 
 ANALYZE click_events;
 ANALYZE url_mappings;
-ANALYZE geographic_analytics;
-ANALYZE device_analytics;
-ANALYZE time_analytics;
-ANALYZE referrer_analytics;
+-- (The analytics tables are analyzed in the DO block above, when they exist.)
 
 -- ============================================================================
 -- INDEX VERIFICATION QUERIES (for monitoring)

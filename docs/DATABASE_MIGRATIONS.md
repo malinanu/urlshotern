@@ -15,9 +15,10 @@ When you start the application with Docker, the following happens:
 1. Container starts
 2. Waits for database to be ready
 3. Creates `schema_migrations` table if it doesn't exist
-4. Checks which migrations have been applied
-5. Applies any pending migrations in order
-6. Starts the application
+4. If the database is brand new (no `users` table and nothing in `schema_migrations`), loads the base schema `configs/database.sql`
+5. Checks which migrations have been applied
+6. Applies any pending migrations in order, stopping at the first error
+7. Starts the application, which creates and alters its own tables (`initTables` in `internal/storage/postgres.go`)
 
 This means **on any new PC, all migrations will run automatically** when you start the containers!
 
@@ -211,6 +212,33 @@ COMMENT ON COLUMN table_name.new_column IS 'Description of what this column stor
 -- Commit transaction
 COMMIT;
 ```
+
+## Migrating a brand-new database
+
+A brand-new database has to get through every migration in one run before the app can start. Existing databases never take that path: they only run the migrations they have not recorded yet. So CI checks it separately, in the **Fresh Database Migrations** job, which runs `scripts/test-fresh-database.sh` against an empty Postgres 15:
+
+1. **empty**: `CREATE DATABASE` and nothing else, like `urlshortener_db` on the central Postgres. The runner loads `configs/database.sql` itself (step 4 above).
+2. **base**: `CREATE DATABASE`, then `configs/database.sql`, as docker-compose does through `docker-entrypoint-initdb.d`.
+
+For each, `scripts/run-migrations.sh` must succeed and record every migration number. Then the app's startup DDL must succeed twice (first start, then a restart, via `TestStartupDDLOnMigratedDatabase` in `internal/storage`), and a second run of the runner must apply nothing. Finally both databases must end up with the same schema. The app's role owns the databases but is not a superuser.
+
+Run it locally against a throwaway server. It drops and recreates `migration_check_empty` and `migration_check_base`:
+```bash
+docker run -d --name pg15 -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:15
+DB_USER=postgres DB_PASSWORD=pw scripts/test-fresh-database.sh
+```
+
+### Writing migrations that work on a new database
+
+- **Tables the app creates do not exist yet.** The app creates its tables after migrations (step 7), so on a new database a migration only sees `configs/database.sql` and earlier migrations. If you need an app-created table, create it with `CREATE TABLE IF NOT EXISTS` and the app's exact definition (as `019_advanced_analytics` does for `attribution_touchpoints`), or guard with `to_regclass('table') IS NOT NULL`.
+- **Guard renames and backfills** that only make sense on an old schema, with checks on `information_schema.columns` (see `006` and `007`).
+- **No `NOW()` or other non-immutable functions in index predicates.** Postgres always rejects them.
+
+### Why some applied migrations were edited
+
+On 2026-12-07, `003_performance_optimization`, `006_add_name_column_to_users`, `007_fix_users_column_names` and `019_advanced_analytics` were edited so that a new database gets through them. Before that, a new database stopped at `003` (at `001` without `configs/database.sql`). Production got through only because, before 2026-02-12, the runner ignored SQL errors and recorded failed migrations as applied. Every existing database has these numbers recorded, so the edits change nothing there. Each edit only adds a guard, except in `003`: its `NOW()` index can never be built, and its two B-tree indexes on unbounded `TEXT` (`referrer`, `user_agent`) would make a click with a User-Agent or Referer of a few KB of random text fail to insert ("index row size exceeds maximum"), so new databases no longer get those three indexes.
+
+This is the one exception to "don't modify existing migrations": an applied migration may be edited only so that new databases can get through it. To change anything on existing databases, write a new migration.
 
 ## Troubleshooting
 
