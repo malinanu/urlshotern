@@ -287,7 +287,7 @@ func savePlan(plan *CapacityPlan, filename string) error {
 		return fmt.Errorf("error marshaling plan: %w", err)
 	}
 
-	if err := os.WriteFile(filename, data, 0644); err != nil {
+	if err := os.WriteFile(filename, data, 0600); err != nil {
 		return fmt.Errorf("error writing file: %w", err)
 	}
 

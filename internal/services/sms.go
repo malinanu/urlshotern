@@ -166,13 +166,16 @@ func (s *SMSService) sendViaTextLK(phone, message string) error {
 		return fmt.Errorf("TEXTLK_API_KEY not configured")
 	}
 
-	body, _ := json.Marshal(textLKRequest{
+	body, err := json.Marshal(textLKRequest{ // #nosec G117 -- outbound SMS API request payload
 		APIToken:  s.config.TextLKAPIKey,
 		Recipient: normalizeToE164SriLanka(phone),
 		SenderID:  s.config.TextLKSenderID,
 		Type:      "plain",
 		Message:   message,
 	})
+	if err != nil {
+		return fmt.Errorf("failed to marshal text.lk request: %w", err)
+	}
 
 	req, err := http.NewRequest("POST", "https://app.text.lk/api/http/sms/send", bytes.NewBuffer(body))
 	if err != nil {

@@ -30,7 +30,7 @@ type ShortenerService struct {
 // NewShortenerService creates a new shortener service
 func NewShortenerService(db *storage.PostgresStorage, redis *storage.RedisStorage, config *configs.Config) *ShortenerService {
 	// Initialize Snowflake ID generator
-	utils.InitializeSnowflake(config.NodeID)
+	_ = utils.InitializeSnowflake(config.NodeID)
 
 	service := &ShortenerService{
 		db:     db,
@@ -235,7 +235,7 @@ func (s *ShortenerService) ShortenURL(request *models.ShortenRequest, clientIP s
 		}
 	}
 
-	s.redis.SetURLMapping(shortCode, mapping, cacheTTL)
+	_ = s.redis.SetURLMapping(shortCode, mapping, cacheTTL)
 
 	// Create response
 	response := &models.ShortenResponse{
@@ -278,7 +278,7 @@ func (s *ShortenerService) GetOriginalURL(shortCode string) (*models.URLMapping,
 				cacheTTL = timeUntilExpiry
 			}
 		}
-		s.redis.SetURLMapping(shortCode, mapping, cacheTTL)
+		_ = s.redis.SetURLMapping(shortCode, mapping, cacheTTL)
 	}
 
 	return mapping, nil
@@ -391,7 +391,7 @@ func (s *ShortenerService) RecordClick(shortCode, clientIP, userAgent, referrer 
 	})
 
 	// Increment cached click count for faster analytics
-	s.redis.IncrementClickCount(shortCode)
+	_, _ = s.redis.IncrementClickCount(shortCode)
 
 	// Broadcast real-time click event if real-time service is available
 	if s.realtime != nil {
@@ -516,12 +516,13 @@ func (e *ServiceError) Error() string {
 // GetUserURLs retrieves URLs for a specific user with pagination
 func (s *ShortenerService) GetUserURLs(userID int64, offset, limit int) ([]*models.UserURLResponse, int64, error) {
 	query := `
-		SELECT id, short_code, original_url, created_at, expires_at, click_count, is_active,
-		       COALESCE(user_id, 0), COALESCE(is_public, true), COALESCE(custom_alias, ''),
-		       COALESCE(title, ''), COALESCE(description, '')
-		FROM url_mappings
-		WHERE user_id = $1 AND is_active = TRUE
-		ORDER BY created_at DESC
+		SELECT u.id, u.short_code, u.original_url, u.created_at, u.expires_at, u.click_count, u.is_active,
+		       COALESCE(u.user_id, 0), COALESCE(u.is_public, true), COALESCE(u.custom_alias, ''),
+		       COALESCE(u.title, ''), COALESCE(u.description, ''), COALESCE(cd.domain, '')
+		FROM url_mappings u
+		LEFT JOIN custom_domains cd ON u.custom_domain_id = cd.id
+		WHERE u.user_id = $1 AND u.is_active = TRUE
+		ORDER BY u.created_at DESC
 		LIMIT $2 OFFSET $3
 	`
 
@@ -536,13 +537,13 @@ func (s *ShortenerService) GetUserURLs(userID int64, offset, limit int) ([]*mode
 		var url models.UserURLResponse
 		var userIDDB int64
 		var isPublicDB bool
-		var customAlias, title, description string
+		var customAlias, title, description, customDomain string
 		var expiresAt sql.NullTime
 
 		err := rows.Scan(
 			&url.ID, &url.ShortCode, &url.OriginalURL, &url.CreatedAt,
 			&expiresAt, &url.ClickCount, &url.IsActive,
-			&userIDDB, &isPublicDB, &customAlias, &title, &description,
+			&userIDDB, &isPublicDB, &customAlias, &title, &description, &customDomain,
 		)
 		if err != nil {
 			return nil, 0, fmt.Errorf("failed to scan URL row: %w", err)
@@ -563,8 +564,12 @@ func (s *ShortenerService) GetUserURLs(userID int64, offset, limit int) ([]*mode
 		}
 		url.IsPublic = isPublicDB
 
-		// Build short URL
-		url.ShortURL = fmt.Sprintf("%s/%s", s.config.BaseURL, url.ShortCode)
+		// Build short URL using custom domain if assigned
+		shortURLBase := s.config.BaseURL
+		if customDomain != "" {
+			shortURLBase = "https://" + customDomain
+		}
+		url.ShortURL = fmt.Sprintf("%s/%s", shortURLBase, url.ShortCode)
 
 		urls = append(urls, &url)
 	}
@@ -679,7 +684,7 @@ func (s *ShortenerService) DeleteUserURL(userID int64, shortCode string) error {
 
 	// Remove from cache
 	if s.redis != nil {
-		s.redis.DeleteURLMapping(shortCode)
+		_ = s.redis.DeleteURLMapping(shortCode)
 	}
 
 	return nil
@@ -810,7 +815,7 @@ func (s *ShortenerService) UpdateUserURL(userID int64, shortCode string, req *mo
 
 	// Remove from cache to force refresh
 	if s.redis != nil {
-		s.redis.DeleteURLMapping(shortCode)
+		_ = s.redis.DeleteURLMapping(shortCode)
 	}
 
 	// Fetch updated record
@@ -967,6 +972,6 @@ func (s *ShortenerService) queueVirusTotalCheck(originalURL string, userID *int6
 	}
 	data, err := json.Marshal(task)
 	if err == nil {
-		s.redis.LPush("vt_scan_queue", string(data))
+		_ = s.redis.LPush("vt_scan_queue", string(data))
 	}
 }

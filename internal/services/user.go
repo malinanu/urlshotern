@@ -403,7 +403,7 @@ func (u *UserService) GenerateAndSendOTP(userID int64) error {
 	}
 
 	// Delete any existing OTP for this user
-	u.db.DeletePhoneVerificationByUserID(userID)
+	_ = u.db.DeletePhoneVerificationByUserID(userID)
 
 	// Create new OTP
 	err = u.db.CreatePhoneVerification(phoneVerification)
@@ -449,7 +449,7 @@ func (u *UserService) VerifyOTP(userID int64, otpCode string) error {
 	if verification.OTPCode != otpCode {
 		// Increment attempts
 		verification.Attempts++
-		u.db.UpdatePhoneVerificationAttempts(userID, verification.Attempts)
+		_ = u.db.UpdatePhoneVerificationAttempts(userID, verification.Attempts)
 		return ErrInvalidOTP
 	}
 

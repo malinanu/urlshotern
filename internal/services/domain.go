@@ -57,7 +57,9 @@ func isSafeHostname(host string) bool {
 		return !isPrivateIP(ip)
 	}
 	// Resolve and check every returned IP
-	addrs, err := net.LookupHost(host)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	addrs, err := net.DefaultResolver.LookupHost(ctx, host) // #nosec G704 -- SSRF protection: resolves hostname to reject private IPs
 	if err != nil {
 		return false
 	}
@@ -596,7 +598,7 @@ func (d *DomainService) verifyHTTPFile(domain, key string) bool {
 			continue
 		}
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024)) // max 1 KB
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		if resp.StatusCode == http.StatusOK && strings.TrimSpace(string(body)) == key {
 			return true
@@ -626,7 +628,7 @@ func (d *DomainService) verifyHTMLFile(domain, key string) bool {
 		if err != nil {
 			continue
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		if resp.StatusCode == http.StatusOK {
 			return true
@@ -706,7 +708,7 @@ func (d *DomainService) checkHTTPResponse(domain string) models.DomainStatusChec
 		status = models.CheckStatusFail
 		message = "HTTP request failed"
 	} else {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode >= 400 {
 			status = models.CheckStatusWarning
 			message = fmt.Sprintf("HTTP response code: %d", resp.StatusCode)

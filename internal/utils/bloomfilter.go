@@ -76,7 +76,7 @@ func (bf *BloomFilter) getHashes(item string) []uint {
 // hash1 generates the first hash using FNV-1a
 func hash1(s string) uint64 {
 	h := fnv.New64a()
-	h.Write([]byte(s))
+	_, _ = h.Write([]byte(s))
 	return h.Sum64()
 }
 
@@ -84,6 +84,9 @@ func hash1(s string) uint64 {
 func hash2(s string) uint64 {
 	var hash uint64 = 5381
 	for _, c := range s {
+		if c < 0 {
+			continue
+		}
 		hash = ((hash << 5) + hash) + uint64(c)
 	}
 	return hash

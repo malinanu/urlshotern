@@ -1,13 +1,14 @@
 package services
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/URLshorter/url-shortener/internal/models"
 	"github.com/URLshorter/url-shortener/internal/storage"
+	"github.com/lib/pq"
 )
 
 // AttributionService handles multi-touch attribution modeling
@@ -475,25 +476,18 @@ func (a *AttributionService) storeAttributionValues(values []TouchpointValue, mo
 	defer tx.Rollback()
 
 	// Delete existing attribution values for this model and touchpoints
-	touchpointIDs := make([]interface{}, len(values))
+	touchpointIDs := make([]int64, len(values))
 	for i, v := range values {
 		touchpointIDs[i] = v.TouchpointID
 	}
 
-	// Create placeholder string for IN clause
-	placeholders := make([]string, len(touchpointIDs))
-	for i := range placeholders {
-		placeholders[i] = fmt.Sprintf("$%d", i+2)
-	}
-
-	deleteQuery := fmt.Sprintf(`
+	deleteQuery := `
 		DELETE FROM touchpoint_attributions 
 		WHERE attribution_model = $1 
-		AND touchpoint_id IN (%s)
-	`, strings.Join(placeholders, ", "))
+		AND touchpoint_id = ANY($2)
+	`
 
-	args := append([]interface{}{model}, touchpointIDs...)
-	_, err = tx.Exec(deleteQuery, args...)
+	_, err = tx.ExecContext(context.Background(), deleteQuery, model, pq.Array(touchpointIDs))
 	if err != nil {
 		return fmt.Errorf("failed to delete old attribution values: %w", err)
 	}

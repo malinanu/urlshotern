@@ -3,11 +3,12 @@ package services
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
-	"math/rand"
+	"math/big"
 	"net/http"
 	"strings"
 	"time"
@@ -299,7 +300,10 @@ func (s *AIInsightsService) callOpenRouter(ctx context.Context, system, userProm
 	for attempt := 0; attempt < openRouterMaxRetries; attempt++ {
 		if attempt > 0 {
 			// Exponential backoff with jitter to help when 5 requests hit at once
-			jitter := time.Duration(rand.Intn(1000)) * time.Millisecond
+			var jitter time.Duration
+			if n, err := rand.Int(rand.Reader, big.NewInt(1000)); err == nil {
+				jitter = time.Duration(n.Int64()) * time.Millisecond
+			}
 			delay := (openRouterRetryBaseDelay * time.Duration(attempt)) + jitter
 			log.Printf("[AI Insights] Retry %d after rate-limit... waiting %v", attempt, delay)
 			select {
@@ -326,7 +330,7 @@ func (s *AIInsightsService) callOpenRouter(ctx context.Context, system, userProm
 		}
 
 		respBody, err := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if err != nil {
 			return "", fmt.Errorf("failed to read response: %w", err)
 		}

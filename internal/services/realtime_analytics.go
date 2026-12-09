@@ -92,13 +92,13 @@ func (r *RealtimeAnalyticsService) HandleWebSocket(w http.ResponseWriter, req *h
 
 	defer func() {
 		r.unregister <- conn
-		conn.Close()
+		_ = conn.Close()
 	}()
 
 	// Set connection timeouts
-	conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 	conn.SetPongHandler(func(string) error {
-		conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 		return nil
 	})
 
@@ -125,7 +125,7 @@ func (r *RealtimeAnalyticsService) handleMessage(conn *websocket.Conn, msg *mode
 	case "unsubscribe":
 		r.unsubscribe(conn, msg.ShortCode)
 	case "ping":
-		conn.WriteJSON(map[string]string{"type": "pong"})
+		_ = conn.WriteJSON(map[string]string{"type": "pong"})
 	}
 }
 
@@ -170,7 +170,7 @@ func (r *RealtimeAnalyticsService) sendInitialAnalytics(conn *websocket.Conn, sh
 		Timestamp: time.Now(),
 	}
 
-	conn.WriteJSON(update)
+	_ = conn.WriteJSON(update)
 }
 
 // hub manages client connections and message broadcasting
@@ -393,7 +393,7 @@ func (r *RealtimeAnalyticsService) Shutdown() {
 	// Close all client connections
 	r.clientsMutex.RLock()
 	for conn := range r.clients {
-		conn.Close()
+		_ = conn.Close()
 	}
 	r.clientsMutex.RUnlock()
 }

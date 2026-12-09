@@ -321,7 +321,7 @@ func (r *RedisClusterStorage) MSet(pairs map[string]interface{}, ttl time.Durati
 func (r *RedisClusterStorage) GetPoolStats() map[string]*redis.PoolStats {
 	stats := make(map[string]*redis.PoolStats)
 
-	r.client.ForEachShard(r.ctx, func(ctx context.Context, shard *redis.Client) error {
+	_ = r.client.ForEachShard(r.ctx, func(ctx context.Context, shard *redis.Client) error {
 		stats[shard.Options().Addr] = shard.PoolStats()
 		return nil
 	})

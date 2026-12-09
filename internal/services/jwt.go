@@ -293,7 +293,7 @@ func (j *JWTService) CreateEmailVerificationToken(user *models.User, duration ti
 	claims := &Claims{
 		UserID:    user.ID,
 		Email:     user.Email,
-		TokenType: "email_verification",
+		TokenType: "email_verification", // #nosec G101 -- token type identifier, not a credential
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    j.issuer,
 			Subject:   fmt.Sprintf("%d", user.ID),

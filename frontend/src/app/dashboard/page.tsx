@@ -205,7 +205,7 @@ function DashboardContent() {
   // Quick Create hero form state
   const [heroTab, setHeroTab] = useState<'short' | 'qr'>('short');
   const [destinationUrl, setDestinationUrl] = useState('');
-  const [selectedDomain, setSelectedDomain] = useState('trunc.site');
+  const [selectedDomainId, setSelectedDomainId] = useState<string>('');
   const [generateQrChecked, setGenerateQrChecked] = useState(false);
   const [customSlug, setCustomSlug] = useState('');
   const [passwordProtection, setPasswordProtection] = useState('');
@@ -436,6 +436,7 @@ function DashboardContent() {
     };
     if (customSlug.trim()) body.custom_code = customSlug.trim();
     if (passwordProtection.trim()) body.password = passwordProtection.trim();
+    if (selectedDomainId !== '') body.domain_id = Number(selectedDomainId);
 
     try {
       const res = await fetch(API_ENDPOINTS.urls.shorten, {
@@ -853,13 +854,13 @@ function DashboardContent() {
                       {/* Domain selection pill */}
                       <div className="relative shrink-0">
                         <select
-                          value={selectedDomain}
-                          onChange={(e) => setSelectedDomain(e.target.value)}
+                          value={selectedDomainId}
+                          onChange={(e) => setSelectedDomainId(e.target.value)}
                           className="appearance-none pl-3 pr-8 py-2.5 rounded-xl text-xs font-semibold bg-surface-container dark:bg-zinc-900 border border-outline-variant/30 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer h-full"
                         >
-                          <option value="trunc.site">trunc.site (Standard)</option>
+                          <option value="">trunc.site (Standard)</option>
                           {customDomains.map(d => (
-                            <option key={d.id} value={d.domain}>{d.domain} (Custom)</option>
+                            <option key={d.id} value={String(d.id)}>{d.domain} (Custom)</option>
                           ))}
                         </select>
                         <ChevronDownIcon className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-3.5 pointer-events-none" />

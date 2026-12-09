@@ -139,14 +139,14 @@ func (cbp *ClickBatchProcessor) processBatches(ctx context.Context) {
 		case <-cbp.stopChan:
 			// Flush remaining events before shutdown
 			if len(batch) > 0 {
-				cbp.flushBatch(ctx, batch)
+				_ = cbp.flushBatch(ctx, batch)
 			}
 			return
 
 		case <-ctx.Done():
 			// Context cancelled
 			if len(batch) > 0 {
-				cbp.flushBatch(ctx, batch)
+				_ = cbp.flushBatch(ctx, batch)
 			}
 			return
 		}

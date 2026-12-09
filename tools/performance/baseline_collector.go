@@ -358,7 +358,7 @@ func saveBaseline(baseline *PerformanceBaseline, config *Config) error {
 		return fmt.Errorf("unsupported output format: %s", config.OutputFormat)
 	}
 
-	if err := os.WriteFile(config.OutputFile, data, 0644); err != nil {
+	if err := os.WriteFile(config.OutputFile, data, 0600); err != nil {
 		return fmt.Errorf("error writing to file: %w", err)
 	}
 

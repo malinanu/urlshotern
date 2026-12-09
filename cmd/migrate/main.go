@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
@@ -26,7 +27,7 @@ const migrationsDir = "configs/migrations"
 var versionRe = regexp.MustCompile(`^(\d+)_.*_(up|down)\.sql$`)
 
 func main() {
-	godotenv.Load()
+	_ = godotenv.Load()
 
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "Usage: migrate <up|down|status> [N]")
@@ -47,7 +48,8 @@ func main() {
 			var err error
 			n, err = strconv.Atoi(os.Args[2])
 			if err != nil || n < 1 {
-				log.Fatalf("invalid count: %s", os.Args[2])
+				fmt.Fprintln(os.Stderr, "invalid count: must be a positive integer")
+				os.Exit(1)
 			}
 		}
 		migrateUp(db, n)
@@ -147,14 +149,21 @@ func appliedVersions(db *sql.DB) map[int64]bool {
 	applied := map[int64]bool{}
 	for rows.Next() {
 		var v int64
-		rows.Scan(&v)
+		if err := rows.Scan(&v); err != nil {
+			log.Fatalf("scan applied version: %v", err)
+		}
 		applied[v] = true
 	}
 	return applied
 }
 
 func runSQL(db *sql.DB, file string) {
-	content, err := os.ReadFile(file)
+	baseDir := filepath.Clean(migrationsDir)
+	cleanFile := filepath.Clean(file)
+	if !strings.HasPrefix(cleanFile, baseDir+string(os.PathSeparator)) {
+		log.Fatalf("invalid migration path: %s", file)
+	}
+	content, err := os.ReadFile(cleanFile) // #nosec G304 -- cleanFile is verified within migrationsDir
 	if err != nil {
 		log.Fatalf("read %s: %v", file, err)
 	}

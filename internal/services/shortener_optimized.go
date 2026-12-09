@@ -34,7 +34,7 @@ type OptimizedShortenerService struct {
 // NewOptimizedShortenerService creates an optimized shortener service
 func NewOptimizedShortenerService(db *storage.PostgresStorage, redis *storage.RedisStorage, config *configs.Config) *OptimizedShortenerService {
 	// Initialize Snowflake ID generator
-	utils.InitializeSnowflake(config.NodeID)
+	_ = utils.InitializeSnowflake(config.NodeID)
 
 	service := &OptimizedShortenerService{
 		db:          db,
@@ -196,7 +196,7 @@ func (s *OptimizedShortenerService) ShortenURL(request *models.ShortenRequest, c
 	}
 
 	// Submit cache operation to worker pool
-	s.workerPool.Submit(workers.Task{
+	_ = s.workerPool.Submit(workers.Task{
 		ID: fmt.Sprintf("cache_url_%s", shortCode),
 		Execute: func(ctx context.Context) error {
 			return s.redis.SetURLMapping(shortCode, mapping, cacheTTL)
@@ -251,7 +251,7 @@ func (s *OptimizedShortenerService) RecordClick(shortCode, clientIP, userAgent, 
 
 	// Submit all analytics tasks to worker pool with proper error handling
 	// Task 1: Save click event to database
-	s.workerPool.Submit(workers.Task{
+	_ = s.workerPool.Submit(workers.Task{
 		ID: fmt.Sprintf("save_click_%d", id),
 		Execute: func(ctx context.Context) error {
 			return s.db.SaveClickEvent(event)
@@ -263,7 +263,7 @@ func (s *OptimizedShortenerService) RecordClick(shortCode, clientIP, userAgent, 
 
 	// Task 2: Process enhanced analytics (bots excluded)
 	if !isBot {
-		s.workerPool.Submit(workers.Task{
+		_ = s.workerPool.Submit(workers.Task{
 			ID: fmt.Sprintf("analytics_%d", id),
 			Execute: func(ctx context.Context) error {
 				return s.analytics.ProcessEnhancedClickEvent(event)
@@ -275,7 +275,7 @@ func (s *OptimizedShortenerService) RecordClick(shortCode, clientIP, userAgent, 
 	}
 
 	// Task 3: Increment click count in database
-	s.workerPool.Submit(workers.Task{
+	_ = s.workerPool.Submit(workers.Task{
 		ID: fmt.Sprintf("increment_db_%s", shortCode),
 		Execute: func(ctx context.Context) error {
 			return s.db.IncrementClickCount(shortCode)
@@ -286,11 +286,11 @@ func (s *OptimizedShortenerService) RecordClick(shortCode, clientIP, userAgent, 
 	})
 
 	// Synchronous Redis increment (fast operation, no need for worker pool)
-	s.redis.IncrementClickCount(shortCode)
+	_, _ = s.redis.IncrementClickCount(shortCode)
 
 	// Task 4: Broadcast real-time click event if available
 	if s.realtime != nil {
-		s.workerPool.Submit(workers.Task{
+		_ = s.workerPool.Submit(workers.Task{
 			ID: fmt.Sprintf("realtime_%d", id),
 			Execute: func(ctx context.Context) error {
 				s.realtime.BroadcastClick(shortCode, clientIP, userAgent, referrer)
@@ -304,7 +304,7 @@ func (s *OptimizedShortenerService) RecordClick(shortCode, clientIP, userAgent, 
 
 	// Task 5: Record attribution touchpoint if available
 	if s.attribution != nil {
-		s.workerPool.Submit(workers.Task{
+		_ = s.workerPool.Submit(workers.Task{
 			ID: fmt.Sprintf("attribution_%d", id),
 			Execute: func(ctx context.Context) error {
 				s.recordAttributionTouchpointOptimized(ctx, shortCode, clientIP, userAgent, referrer)
@@ -349,7 +349,7 @@ func (s *OptimizedShortenerService) GetOriginalURL(shortCode string) (*models.UR
 
 		// Submit cache operation to worker pool
 		mappingCopy := *mapping
-		s.workerPool.Submit(workers.Task{
+		_ = s.workerPool.Submit(workers.Task{
 			ID: fmt.Sprintf("cache_retrieve_%s", shortCode),
 			Execute: func(ctx context.Context) error {
 				return s.redis.SetURLMapping(shortCode, &mappingCopy, cacheTTL)
@@ -555,7 +555,7 @@ func (s *OptimizedShortenerService) DeleteUserURL(userID int64, shortCode string
 
 	// Remove from cache asynchronously
 	if s.redis != nil {
-		s.workerPool.Submit(workers.Task{
+		_ = s.workerPool.Submit(workers.Task{
 			ID: fmt.Sprintf("delete_cache_%s", shortCode),
 			Execute: func(ctx context.Context) error {
 				return s.redis.DeleteURLMapping(shortCode)
@@ -597,6 +597,6 @@ func (s *OptimizedShortenerService) queueVirusTotalCheck(originalURL string, use
 	}
 	data, err := json.Marshal(task)
 	if err == nil {
-		s.redis.LPush("vt_scan_queue", string(data))
+		_ = s.redis.LPush("vt_scan_queue", string(data))
 	}
 }

@@ -285,7 +285,9 @@ func (pwh *PolarWebhookHandler) handleCheckoutConfirmed(checkout *CheckoutEventD
 		for _, b := range product.Benefits {
 			benefitProps, _ := json.Marshal(b.Properties)
 			var propsJSON models.JSONB
-			json.Unmarshal(benefitProps, &propsJSON)
+			if err := json.Unmarshal(benefitProps, &propsJSON); err != nil {
+				log.Printf("Warning: failed to unmarshal benefit properties: %v", err)
+			}
 
 			benefits = append(benefits, models.PolarBenefit{
 				ID:          b.ID,
@@ -414,7 +416,9 @@ func (pwh *PolarWebhookHandler) handleSubscriptionCreated(data json.RawMessage) 
 		for _, b := range product.Benefits {
 			benefitProps, _ := json.Marshal(b.Properties)
 			var propsJSON models.JSONB
-			json.Unmarshal(benefitProps, &propsJSON)
+			if err := json.Unmarshal(benefitProps, &propsJSON); err != nil {
+				log.Printf("Warning: failed to unmarshal benefit properties: %v", err)
+			}
 
 			benefits = append(benefits, models.PolarBenefit{
 				ID:          b.ID,

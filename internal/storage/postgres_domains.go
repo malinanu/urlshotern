@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -168,28 +169,22 @@ func (p *PostgresStorage) CountCustomDomainsByUser(userID int64) (int, error) {
 func (p *PostgresStorage) GetAllDomainsAdmin(page, limit int, status string) ([]*models.CustomDomain, int, error) {
 	offset := (page - 1) * limit
 
-	whereClause := ""
-	args := []interface{}{}
-	argIdx := 1
-
-	if status != "" {
-		whereClause = " WHERE health_status = $1"
-		args = append(args, status)
-		argIdx++
-	}
-
 	var total int
-	if err := p.db.QueryRow("SELECT COUNT(*) FROM custom_domains"+whereClause, args...).Scan(&total); err != nil {
+	if err := p.db.QueryRowContext(
+		context.Background(),
+		"SELECT COUNT(*) FROM custom_domains WHERE ($1 = '' OR health_status = $1)",
+		status,
+	).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count all domains: %w", err)
 	}
 
-	args = append(args, limit, offset)
-	rows, err := p.db.Query(`
+	rows, err := p.db.QueryContext(context.Background(), `
 		SELECT id, user_id, domain, is_verified, verified_at,
 		       ssl_enabled, ssl_status, dns_status, health_status, is_active, created_at, updated_at
-		FROM custom_domains`+whereClause+
-		` ORDER BY created_at DESC LIMIT $`+fmt.Sprintf("%d", argIdx)+` OFFSET $`+fmt.Sprintf("%d", argIdx+1),
-		args...)
+		FROM custom_domains
+		WHERE ($1 = '' OR health_status = $1)
+		ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+		status, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query all domains: %w", err)
 	}

@@ -89,7 +89,7 @@ func (a *AnalyticsService) GetAnalytics(shortCode string, days int) (*models.Ana
 	// Cache the result if Redis is available
 	if a.redis != nil {
 		cacheTTL := 5 * time.Minute // Cache analytics for 5 minutes
-		a.redis.SetAnalytics(shortCode, analytics, cacheTTL)
+		_ = a.redis.SetAnalytics(shortCode, analytics, cacheTTL)
 	}
 
 	return analytics, nil

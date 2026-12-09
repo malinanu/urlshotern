@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/URLshorter/url-shortener/configs"
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 )
 
 // PostgresOptimizedStorage provides optimized PostgreSQL connection pooling
@@ -266,14 +267,26 @@ func (p *PostgresOptimizedStorage) PrepareStatementContext(ctx context.Context, 
 	return p.db.PrepareContext(ctx, query)
 }
 
+var validSQLIdent = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+
 // BatchInsert performs batch insert for better performance
 func (p *PostgresOptimizedStorage) BatchInsert(ctx context.Context, tableName string, columns []string, values [][]interface{}) error {
 	if len(values) == 0 {
 		return nil
 	}
+	if !validSQLIdent.MatchString(tableName) {
+		return fmt.Errorf("invalid table name: %s", tableName)
+	}
+	quotedCols := make([]string, len(columns))
+	for i, col := range columns {
+		if !validSQLIdent.MatchString(col) {
+			return fmt.Errorf("invalid column name: %s", col)
+		}
+		quotedCols[i] = pq.QuoteIdentifier(col)
+	}
 
 	// Build batch insert query
-	query := fmt.Sprintf("INSERT INTO %s (%s) VALUES ", tableName, joinStrings(columns, ", "))
+	query := fmt.Sprintf("INSERT INTO %s (%s) VALUES ", pq.QuoteIdentifier(tableName), joinStrings(quotedCols, ", ")) // #nosec G201 -- identifiers validated and quoted via pq.QuoteIdentifier
 
 	var args []interface{}
 	argIndex := 1

@@ -138,7 +138,7 @@ func (s *AdminService) CreateUserAsAdmin(req *models.CreateUserAdminRequest, cre
 		err = s.rbacService.AssignRoleToUser(userID, roleID, createdBy, nil)
 		if err != nil {
 			// Rollback: delete the user if role assignment fails
-			s.db.Exec("DELETE FROM users WHERE id = $1", userID)
+			_, _ = s.db.Exec("DELETE FROM users WHERE id = $1", userID)
 			return nil, fmt.Errorf("failed to assign role %d: %w", roleID, err)
 		}
 

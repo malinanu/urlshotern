@@ -422,7 +422,7 @@ func (ps *PolarService) SyncProductsFromPolar() error {
 		for i, b := range product.Benefits {
 			benefitProps, _ := json.Marshal(b.Properties)
 			var propsJSON models.JSONB
-			json.Unmarshal(benefitProps, &propsJSON)
+			_ = json.Unmarshal(benefitProps, &propsJSON)
 
 			benefits[i] = models.PolarBenefit{
 				ID:          b.ID,

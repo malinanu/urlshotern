@@ -213,7 +213,7 @@ func (t *TeamService) InviteTeamMember(teamID int64, req *models.InviteTeamMembe
 				team, _ := t.db.GetTeamByID(teamID)
 				inviter, _ := t.userService.GetUserByID(invitedBy)
 				if team != nil && inviter != nil {
-					t.emailService.SendTeamInvitation(req.Email, team.DisplayName, inviter.Name, existing.Token)
+					_ = t.emailService.SendTeamInvitation(req.Email, team.DisplayName, inviter.Name, existing.Token)
 				}
 			}()
 		}
@@ -411,12 +411,12 @@ func (t *TeamService) TransferTeamOwnership(teamID, newOwnerID, currentOwnerID i
 	newOwnerMember, err := t.db.GetTeamMember(teamID, newOwnerID)
 	if err == nil {
 		newOwnerMember.RoleID = 1 // team_owner
-		t.db.UpdateTeamMember(newOwnerMember)
+		_ = t.db.UpdateTeamMember(newOwnerMember)
 	}
 	oldOwnerMember, err := t.db.GetTeamMember(teamID, currentOwnerID)
 	if err == nil {
 		oldOwnerMember.RoleID = 2 // team_admin
-		t.db.UpdateTeamMember(oldOwnerMember)
+		_ = t.db.UpdateTeamMember(oldOwnerMember)
 	}
 
 	return t.db.GetTeamByID(teamID)

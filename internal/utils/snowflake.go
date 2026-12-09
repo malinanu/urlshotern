@@ -1,6 +1,8 @@
 package utils
 
 import (
+	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -18,6 +20,9 @@ func InitializeSnowflake(nodeID int64) error {
 	once.Do(func() {
 		settings := sonyflake.Settings{
 			MachineID: func() (uint16, error) {
+				if nodeID < 0 || nodeID > math.MaxUint16 {
+					return 0, fmt.Errorf("nodeID %d out of uint16 range", nodeID)
+				}
 				return uint16(nodeID), nil
 			},
 			StartTime: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
@@ -41,6 +46,9 @@ func GenerateID() (int64, error) {
 		return 0, err
 	}
 
+	if id > math.MaxInt64 {
+		return 0, fmt.Errorf("generated ID %d overflows int64", id)
+	}
 	return int64(id), nil
 }
 

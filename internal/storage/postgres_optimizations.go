@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/URLshorter/url-shortener/internal/models"
@@ -73,25 +72,20 @@ func (p *PostgresStorage) BatchUpdateClickCounts(ctx context.Context, counts map
 		return nil
 	}
 
-	query := `
-		UPDATE url_mappings AS um
-		SET click_count = click_count + batch.count
-		FROM (VALUES `
-
-	values := []string{}
-	args := []interface{}{}
-	argIndex := 1
-
+	shortCodes := make([]string, 0, len(counts))
+	deltaCounts := make([]int64, 0, len(counts))
 	for shortCode, count := range counts {
-		values = append(values, fmt.Sprintf("($%d::VARCHAR, $%d::BIGINT)", argIndex, argIndex+1))
-		args = append(args, shortCode, count)
-		argIndex += 2
+		shortCodes = append(shortCodes, shortCode)
+		deltaCounts = append(deltaCounts, count)
 	}
 
-	query += strings.Join(values, ", ") + `) AS batch(short_code, count)
+	const query = `
+		UPDATE url_mappings AS um
+		SET click_count = click_count + batch.count
+		FROM UNNEST($1::varchar[], $2::bigint[]) AS batch(short_code, count)
 		WHERE um.short_code = batch.short_code`
 
-	_, err := p.db.ExecContext(ctx, query, args...)
+	_, err := p.db.ExecContext(ctx, query, pq.Array(shortCodes), pq.Array(deltaCounts))
 	if err != nil {
 		return fmt.Errorf("failed to batch update click counts: %w", err)
 	}
@@ -243,7 +237,7 @@ func (p *PostgresStorage) GetAnalyticsWithCache(
 
 	// Store in cache for 5 minutes
 	if data, err := json.Marshal(result); err == nil {
-		redis.Set(cacheKey, string(data), 5*time.Minute)
+		_ = redis.Set(cacheKey, string(data), 5*time.Minute)
 	}
 
 	return result, nil

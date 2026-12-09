@@ -1,7 +1,7 @@
 package services
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"fmt"
 	"image"
 	_ "image/gif"
@@ -49,16 +49,20 @@ func (s *MediaService) UploadFile(userID int64, fileHeader *multipart.FileHeader
 	// Determine file type
 	fileType := s.getFileType(fileHeader.Header.Get("Content-Type"))
 
-	// Create full file path
-	fullPath := filepath.Join(s.uploadPath, fileType, filename)
+	// Create full file path and ensure it stays within uploadPath
+	baseDir := filepath.Clean(s.uploadPath)
+	fullPath := filepath.Clean(filepath.Join(baseDir, fileType, filename))
+	if !strings.HasPrefix(fullPath, baseDir+string(os.PathSeparator)) {
+		return nil, fmt.Errorf("invalid upload path")
+	}
 
 	// Ensure directory exists
-	if err := os.MkdirAll(filepath.Dir(fullPath), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(fullPath), 0750); err != nil {
 		return nil, fmt.Errorf("failed to create upload directory: %w", err)
 	}
 
 	// Create the destination file
-	dst, err := os.Create(fullPath)
+	dst, err := os.Create(fullPath) // #nosec G304 -- fullPath is cleaned and verified within s.uploadPath
 	if err != nil {
 		return nil, fmt.Errorf("failed to create destination file: %w", err)
 	}
@@ -118,7 +122,7 @@ func (s *MediaService) UploadFile(userID int64, fileHeader *multipart.FileHeader
 
 	if err != nil {
 		// Clean up uploaded file if database insert fails
-		os.Remove(fullPath)
+		_ = os.Remove(fullPath)
 		return nil, fmt.Errorf("failed to save media file record: %w", err)
 	}
 
@@ -298,7 +302,12 @@ func (s *MediaService) getFileType(mimeType string) string {
 }
 
 func (s *MediaService) getImageDimensions(filePath string) (int, int, error) {
-	file, err := os.Open(filePath)
+	baseDir := filepath.Clean(s.uploadPath)
+	cleanPath := filepath.Clean(filePath)
+	if !strings.HasPrefix(cleanPath, baseDir+string(os.PathSeparator)) {
+		return 0, 0, fmt.Errorf("invalid file path")
+	}
+	file, err := os.Open(cleanPath) // #nosec G304 -- cleanPath is cleaned and verified within s.uploadPath
 	if err != nil {
 		return 0, 0, err
 	}
@@ -313,7 +322,7 @@ func (s *MediaService) getImageDimensions(filePath string) (int, int, error) {
 }
 
 func generateMD5Hash(input string) string {
-	hash := md5.Sum([]byte(input + time.Now().String()))
+	hash := sha256.Sum256([]byte(input + time.Now().String()))
 	return fmt.Sprintf("%x", hash)[:8]
 }
 

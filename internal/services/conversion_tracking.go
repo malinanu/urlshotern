@@ -1,7 +1,7 @@
 package services
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"database/sql"
 	"fmt"
 	"time"
@@ -477,7 +477,10 @@ func (c *ConversionTrackingService) updateConversionAnalytics(shortCode string, 
 		WHERE short_code = $1
 	`
 
-	c.storage.Exec(query, shortCode)
+	if _, err := c.storage.Exec(query, shortCode); err != nil {
+		// Non-fatal analytics update; avoid failing conversion recording
+		_ = err
+	}
 
 	// Could also update other analytics tables with conversion data
 }
@@ -485,7 +488,7 @@ func (c *ConversionTrackingService) updateConversionAnalytics(shortCode string, 
 // GenerateSessionID generates a unique session ID for tracking user sessions
 func GenerateSessionID(userIP, userAgent string) string {
 	data := fmt.Sprintf("%s_%s_%d", userIP, userAgent, time.Now().UnixNano())
-	hash := md5.Sum([]byte(data))
+	hash := sha256.Sum256([]byte(data))
 	return fmt.Sprintf("%x", hash)
 }
 

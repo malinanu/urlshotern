@@ -82,7 +82,7 @@ func (w *VirusTotalWorker) processNextTask() {
 	if err != nil {
 		log.Printf("Background VT check error for %s: %v", task.OriginalURL, err)
 		// Requeue if we hit rate limit or network error
-		w.redis.LPush("vt_scan_queue", res)
+		_ = w.redis.LPush("vt_scan_queue", res)
 		return
 	}
 
@@ -110,7 +110,7 @@ func (w *VirusTotalWorker) processNextTask() {
 			}
 			targets = append(targets, t)
 		}
-		rows.Close()
+		_ = rows.Close()
 
 		for _, t := range targets {
 			// Disable URL
@@ -119,7 +119,7 @@ func (w *VirusTotalWorker) processNextTask() {
 				log.Printf("Failed to disable URL %s: %v", t.ShortCode, err)
 			} else {
 				// Clear from cache
-				w.redis.DeleteURLMapping(t.ShortCode)
+				_ = w.redis.DeleteURLMapping(t.ShortCode)
 
 				// Send email alert to user if they own it
 				if t.UserID != nil {

@@ -136,8 +136,9 @@ func main() {
 
 	// Setup server
 	srv := &http.Server{
-		Addr:    ":" + config.ServerPort,
-		Handler: router,
+		Addr:              ":" + config.ServerPort,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	// Start goroutine counter

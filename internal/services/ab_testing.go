@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 	"math"
-	"math/rand"
 	"time"
 
 	"github.com/URLshorter/url-shortener/internal/models"
@@ -15,14 +14,12 @@ import (
 type ABTestingService struct {
 	db    *storage.PostgresStorage
 	cache *storage.RedisStorage
-	rand  *rand.Rand
 }
 
 func NewABTestingService(db *storage.PostgresStorage, cache *storage.RedisStorage) *ABTestingService {
 	return &ABTestingService{
 		db:    db,
 		cache: cache,
-		rand:  rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
 }
 
