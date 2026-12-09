@@ -2,6 +2,7 @@ package email
 
 import (
 	"fmt"
+	"html"
 )
 
 // EmailTemplate represents an email with subject, HTML, and text body
@@ -97,7 +98,7 @@ trunc.site Team
         </tr>
     </table>
 </body>
-</html>`, verificationURL, verificationURL)
+</html>`, html.EscapeString(verificationURL), html.EscapeString(verificationURL))
 
 	return EmailTemplate{
 		Subject:  subject,
@@ -194,7 +195,7 @@ trunc.site Team
         </tr>
     </table>
 </body>
-</html>`, resetURL, resetURL)
+</html>`, html.EscapeString(resetURL), html.EscapeString(resetURL))
 
 	return EmailTemplate{
 		Subject:  subject,
@@ -289,7 +290,7 @@ trunc.site Team
         </tr>
     </table>
 </body>
-</html>`, inviterName, teamName, inviteURL, inviteURL)
+</html>`, html.EscapeString(inviterName), html.EscapeString(teamName), html.EscapeString(inviteURL), html.EscapeString(inviteURL))
 
 	return EmailTemplate{
 		Subject:  subject,
@@ -379,7 +380,7 @@ This email was sent from the trunc.site contact form.
         </tr>
     </table>
 </body>
-</html>`, name, email, email, subject, message)
+</html>`, html.EscapeString(name), html.EscapeString(email), html.EscapeString(email), html.EscapeString(subject), html.EscapeString(message))
 
 	return EmailTemplate{
 		Subject:  emailSubject,
@@ -483,7 +484,7 @@ Please respond to the user at: %s
         </tr>
     </table>
 </body>
-</html>`, name, email, email, subject, issue, email, subject)
+</html>`, html.EscapeString(name), html.EscapeString(email), html.EscapeString(email), html.EscapeString(subject), html.EscapeString(issue), html.EscapeString(email), html.EscapeString(subject))
 
 	return EmailTemplate{
 		Subject:  emailSubject,
@@ -570,7 +571,7 @@ trunc.site Team
         </tr>
     </table>
 </body>
-</html>`, otp, expiryMinutes)
+</html>`, html.EscapeString(otp), expiryMinutes)
 
 	return EmailTemplate{
 		Subject:  subject,
@@ -646,7 +647,7 @@ trunc.site Team
         </tr>
     </table>
 </body>
-</html>`, name)
+</html>`, html.EscapeString(name))
 
 	return EmailTemplate{
 		Subject:  subject,
