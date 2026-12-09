@@ -256,7 +256,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (accessToken && refreshTokenValue && expiresIn) {
       logger.info('OAuth tokens detected in URL, storing...');
-      const returnTo = params.get('returnTo') || '/dashboard';
+      const rawReturnTo = params.get('returnTo') || '/dashboard';
+      const returnTo = rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '/dashboard';
       try {
         storeAuthTokens(accessToken, refreshTokenValue, parseInt(expiresIn, 10));
 

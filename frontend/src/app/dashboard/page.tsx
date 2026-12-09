@@ -653,23 +653,31 @@ function DashboardContent() {
 
   // Helper: platform icon
   const getPlatformIcon = (url: string) => {
-    const lower = (url || '').toLowerCase();
-    if (lower.includes('github.com') || lower.includes('gitlab.com')) {
+    let host = '';
+    try {
+      const normalized = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      host = new URL(normalized).hostname.toLowerCase();
+    } catch {
+      host = '';
+    }
+    const hasHost = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+
+    if (hasHost('github.com') || hasHost('gitlab.com')) {
       return { name: 'GitHub', bg: 'bg-zinc-800 text-white', label: 'GH' };
     }
-    if (lower.includes('youtube.com') || lower.includes('youtu.be') || lower.includes('vimeo.com')) {
+    if (hasHost('youtube.com') || hasHost('youtu.be') || hasHost('vimeo.com')) {
       return { name: 'Video', bg: 'bg-red-500/10 text-red-500 border border-red-500/20', label: 'YT' };
     }
-    if (lower.includes('notion.so') || lower.includes('notion.site')) {
+    if (hasHost('notion.so') || hasHost('notion.site')) {
       return { name: 'Notion', bg: 'bg-neutral-800 text-white', label: 'N' };
     }
-    if (lower.includes('spacex.com') || lower.includes('producthunt.com') || lower.includes('launch')) {
+    if (hasHost('spacex.com') || hasHost('producthunt.com') || host.includes('launch')) {
       return { name: 'Launch', bg: 'bg-purple-500/10 text-purple-500 border border-purple-500/20', label: '🚀' };
     }
-    if (lower.includes('apple.com') || lower.includes('ar') || lower.includes('meta.com')) {
+    if (hasHost('apple.com') || hasHost('meta.com')) {
       return { name: 'AR/Spatial', bg: 'bg-blue-500/10 text-blue-500 border border-blue-500/20', label: 'AR' };
     }
-    if (lower.includes('terminal') || lower.includes('api.') || lower.includes('dev')) {
+    if (host.startsWith('api.') || host.includes('terminal') || host.endsWith('.dev')) {
       return { name: 'Terminal', bg: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20', label: '>_' };
     }
     return { name: 'Web', bg: 'bg-primary/10 text-primary border border-primary/20', label: '🌐' };

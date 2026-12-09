@@ -72,6 +72,9 @@ var metadataHTTPClient = &http.Client{
 		if len(via) >= 3 {
 			return errors.New("too many redirects")
 		}
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return errors.New("unsupported redirect scheme")
+		}
 		return nil
 	},
 }
@@ -87,15 +90,27 @@ func (h *Handler) FetchURLMetadata(c *gin.Context) {
 	}
 
 	parsed, err := url.ParseRequestURI(rawURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+		c.JSON(http.StatusOK, ogMetadata{})
+		return
+	}
+	if ip := net.ParseIP(parsed.Hostname()); ip != nil && isPrivateOrReservedIP(ip) {
 		c.JSON(http.StatusOK, ogMetadata{})
 		return
 	}
 
+	safeURL := (&url.URL{
+		Scheme:   parsed.Scheme,
+		Host:     parsed.Host,
+		Path:     parsed.Path,
+		RawPath:  parsed.RawPath,
+		RawQuery: parsed.RawQuery,
+	}).String()
+
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, safeURL, nil)
 	if err != nil {
 		c.JSON(http.StatusOK, ogMetadata{})
 		return

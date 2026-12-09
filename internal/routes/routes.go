@@ -72,15 +72,16 @@ func SetupRoutes(
 		path := c.Request.URL.Path
 		base := filepath.Base(path)
 		if strings.Contains(base, ".") {
-			staticPath := filepath.Join("./static", path)
-			if info, err := os.Stat(staticPath); err == nil && !info.IsDir() {
-				// Next.js assets are content-hashed â€” safe to cache for 1 year
-				if strings.HasPrefix(path, "/_next/") {
-					c.Header("Cache-Control", "public, max-age=31536000, immutable")
+			if staticPath, ok := safeStaticPath("./static", path); ok {
+				if info, err := os.Stat(staticPath); err == nil && !info.IsDir() {
+					// Next.js assets are content-hashed — safe to cache for 1 year
+					if strings.HasPrefix(path, "/_next/") {
+						c.Header("Cache-Control", "public, max-age=31536000, immutable")
+					}
+					c.File(staticPath)
+					c.Abort()
+					return
 				}
-				c.File(staticPath)
-				c.Abort()
-				return
 			}
 		}
 		c.Next()
@@ -807,6 +808,23 @@ func setupMicrositeRoutes(api *gin.RouterGroup, h *handlers.MicrositeHandlers) {
 
 // setupStaticRoutes configures static file serving for the frontend.
 // extraRoutes are appended to the built-in frontend route list.
+func safeStaticPath(baseDir, reqPath string) (string, bool) {
+	absBase, err := filepath.Abs(baseDir)
+	if err != nil {
+		return "", false
+	}
+	cleaned := filepath.Clean("/" + reqPath)
+	rel := strings.TrimPrefix(cleaned, string(filepath.Separator))
+	if rel == "" || rel == "." {
+		return "", false
+	}
+	target := filepath.Join(absBase, rel)
+	if !strings.HasPrefix(target, absBase+string(filepath.Separator)) {
+		return "", false
+	}
+	return target, true
+}
+
 func setupStaticRoutes(router *gin.Engine, handler *handlers.Handler, extraRoutes ...string) {
 	// Serve static files from the /static directory
 	router.Static("/static", "./static")
@@ -814,14 +832,24 @@ func setupStaticRoutes(router *gin.Engine, handler *handlers.Handler, extraRoute
 	// Serve frontend assets (_next directory for Next.js) with long-term caching.
 	// Next.js content-hashes all chunk filenames, so these are safe to cache for 1 year.
 	router.GET("/_next/*filepath", func(c *gin.Context) {
-		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		filePath := c.Param("filepath")
-		c.File(filepath.Join("./static/_next", filePath))
+		target, ok := safeStaticPath("./static/_next", filePath)
+		if !ok {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		c.File(target)
 	})
 	router.HEAD("/_next/*filepath", func(c *gin.Context) {
-		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		filePath := c.Param("filepath")
-		c.File(filepath.Join("./static/_next", filePath))
+		target, ok := safeStaticPath("./static/_next", filePath)
+		if !ok {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		c.File(target)
 	})
 
 	// Serve index.html for root path
@@ -910,17 +938,19 @@ func setupStaticRoutes(router *gin.Engine, handler *handlers.Handler, extraRoute
 			}
 
 			// Try to serve the specific HTML file for this sub-route
-			htmlPath := filepath.Join("./static", fullPath+".html")
-			if _, err := os.Stat(htmlPath); err == nil {
-				c.File(htmlPath)
-				return
+			if htmlPath, ok := safeStaticPath("./static", fullPath+".html"); ok {
+				if _, err := os.Stat(htmlPath); err == nil {
+					c.File(htmlPath)
+					return
+				}
 			}
 
 			// Try nested index.html
-			nestedPath := filepath.Join("./static", fullPath, "index.html")
-			if _, err := os.Stat(nestedPath); err == nil {
-				c.File(nestedPath)
-				return
+			if nestedPath, ok := safeStaticPath("./static", fullPath+"/index.html"); ok {
+				if _, err := os.Stat(nestedPath); err == nil {
+					c.File(nestedPath)
+					return
+				}
 			}
 
 			// Try route's main HTML file (e.g. /admin.html)

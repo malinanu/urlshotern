@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"log"
+	"net/mail"
 	"net/smtp"
 	"strings"
 	"time"
@@ -49,10 +50,24 @@ func (s *SMTPProvider) SendEmail(to, subject, htmlBody, textBody string) error {
 	return fmt.Errorf("failed to send email after %d attempts: %w", maxRetries, lastErr)
 }
 
+func sanitizeHeaderValue(v string) string {
+	return strings.NewReplacer("\r", "", "\n", "").Replace(v)
+}
+
 // sendEmailAttempt performs a single attempt to send an email
 func (s *SMTPProvider) sendEmailAttempt(to, subject, htmlBody, textBody string) error {
+	if strings.ContainsAny(to, "\r\n") {
+		return fmt.Errorf("invalid recipient address")
+	}
+	parsedTo, err := mail.ParseAddress(to)
+	if err != nil {
+		return fmt.Errorf("invalid recipient address: %w", err)
+	}
+	cleanTo := sanitizeHeaderValue(parsedTo.Address)
+	cleanSubject := sanitizeHeaderValue(subject)
+
 	// Build email message
-	msg := s.buildMessage(to, subject, htmlBody, textBody)
+	msg := s.buildMessage(cleanTo, cleanSubject, htmlBody, textBody)
 
 	// Setup authentication
 	auth := smtp.PlainAuth("", s.config.SMTPUsername, s.config.SMTPPassword, s.config.SMTPHost)
@@ -62,11 +77,11 @@ func (s *SMTPProvider) sendEmailAttempt(to, subject, htmlBody, textBody string) 
 
 	// For TLS connections (port 465)
 	if s.config.SMTPPort == 465 {
-		return s.sendWithTLS(addr, auth, to, msg)
+		return s.sendWithTLS(addr, auth, cleanTo, msg)
 	}
 
 	// For STARTTLS connections (port 587, 25)
-	return smtp.SendMail(addr, auth, s.config.FromEmail, []string{to}, []byte(msg))
+	return smtp.SendMail(addr, auth, sanitizeHeaderValue(s.config.FromEmail), []string{cleanTo}, []byte(msg))
 }
 
 // sendWithTLS sends email using direct TLS connection
@@ -129,14 +144,14 @@ func (s *SMTPProvider) sendWithTLS(addr string, auth smtp.Auth, to string, msg s
 
 // buildMessage builds the email message with MIME multipart
 func (s *SMTPProvider) buildMessage(to, subject, htmlBody, textBody string) string {
-	fromHeader := fmt.Sprintf("%s <%s>", s.config.FromName, s.config.FromEmail)
+	fromHeader := fmt.Sprintf("%s <%s>", sanitizeHeaderValue(s.config.FromName), sanitizeHeaderValue(s.config.FromEmail))
 
 	var msg strings.Builder
 
 	// Headers
 	msg.WriteString(fmt.Sprintf("From: %s\r\n", fromHeader))
-	msg.WriteString(fmt.Sprintf("To: %s\r\n", to))
-	msg.WriteString(fmt.Sprintf("Subject: %s\r\n", subject))
+	msg.WriteString(fmt.Sprintf("To: %s\r\n", sanitizeHeaderValue(to)))
+	msg.WriteString(fmt.Sprintf("Subject: %s\r\n", sanitizeHeaderValue(subject)))
 	msg.WriteString("MIME-Version: 1.0\r\n")
 
 	// Multipart alternative boundary

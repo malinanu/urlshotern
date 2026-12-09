@@ -5,9 +5,13 @@
     if (!a) return;
     var src = a.getAttribute("data-embed");
     if (!ok.test(src)) return;
+    var parsed;
+    try { parsed = new URL(src); } catch (_) { return; }
+    var allowedHosts = ["www.youtube-nocookie.com", "player.vimeo.com", "open.spotify.com", "www.openstreetmap.org"];
+    if (parsed.protocol !== "https:" || allowedHosts.indexOf(parsed.hostname) === -1) return;
     e.preventDefault();
     var f = document.createElement("iframe");
-    f.src = src;
+    f.setAttribute("src", parsed.href);
     f.title = a.getAttribute("data-title") || "Embedded media";
     f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write");
     f.setAttribute("loading", "lazy");

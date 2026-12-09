@@ -396,8 +396,8 @@ func (s *APIKeyService) GetAPIKeyStats(keyID uuid.UUID, userID int64) (*models.A
 	stats.APIKeyID = keyID
 
 	// Log successful stats retrieval for audit/debugging
-	log.Printf("[INFO] GetAPIKeyStats: retrieved stats for API key %s (user %d, name: %s): %d total requests",
-		keyID, userID, apiKey.Name, stats.TotalRequests)
+	log.Printf("[INFO] GetAPIKeyStats: retrieved stats for user %d: %d total requests",
+		userID, stats.TotalRequests)
 
 	return &stats, nil
 }

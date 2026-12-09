@@ -51,6 +51,8 @@ jobs:
   dependency-scan:
     name: Dependency Vulnerability Scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
     - uses: actions/checkout@v4
@@ -79,6 +81,8 @@ jobs:
   secrets-scan:
     name: Secrets Detection
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
     - uses: actions/checkout@v4
@@ -125,6 +129,8 @@ jobs:
   security-report:
     name: Generate Security Report
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [sast, dependency-scan, secrets-scan, filesystem-scan]
     if: always()
 

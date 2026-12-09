@@ -424,16 +424,22 @@ func (s *UserAnalyticsService) GetUserActivityLog(userID int64, req *models.User
 		offset = 0
 	}
 
-	// Set default sorting
-	orderBy := "created_at DESC"
-	if req.SortBy != "" {
-		orderBy = req.SortBy
-		if req.SortOrder == "asc" {
-			orderBy += " ASC"
-		} else {
-			orderBy += " DESC"
-		}
+	// Set default sorting with strict column allowlist
+	allowedSortCols := map[string]string{
+		"created_at":    "created_at",
+		"activity_type": "activity_type",
+		"action":        "activity_type",
+		"ip_address":    "ip_address",
 	}
+	sortCol := "created_at"
+	if col, ok := allowedSortCols[req.SortBy]; ok {
+		sortCol = col
+	}
+	sortDir := "DESC"
+	if req.SortOrder == "asc" || req.SortOrder == "ASC" {
+		sortDir = "ASC"
+	}
+	orderBy := sortCol + " " + sortDir
 
 	// Get activities with pagination
 	dataQuery := fmt.Sprintf(`

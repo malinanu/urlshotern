@@ -25,6 +25,10 @@ jobs:
   lighthouse-ci:
     name: Lighthouse CI - Frontend Performance
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     if: github.event.inputs.performance_type == 'frontend' || github.event.inputs.performance_type == 'all' || github.event.inputs.performance_type == ''
 
     services:
@@ -154,6 +158,10 @@ jobs:
   k6-api-performance:
     name: K6 - API Performance Testing
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     if: github.event.inputs.performance_type == 'api' || github.event.inputs.performance_type == 'all' || github.event.inputs.performance_type == ''
 
     services:
@@ -282,6 +290,10 @@ jobs:
   database-benchmarks:
     name: Database Performance Benchmarks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     if: github.event.inputs.performance_type == 'database' || github.event.inputs.performance_type == 'all' || github.event.inputs.performance_type == ''
 
     services:
@@ -356,6 +368,8 @@ jobs:
   performance-trends:
     name: Performance Trend Analysis
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [lighthouse-ci, k6-api-performance, database-benchmarks]
     if: always() && github.ref == 'refs/heads/main'
 
@@ -432,6 +446,10 @@ jobs:
   performance-regression-check:
     name: Performance Regression Detection
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     needs: [lighthouse-ci, k6-api-performance, database-benchmarks]
     if: always() && github.event_name == 'pull_request'
 
@@ -525,6 +543,8 @@ jobs:
   synthetic-monitoring:
     name: Synthetic Performance Monitoring
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/main' || github.event.schedule
     needs: [lighthouse-ci, k6-api-performance]
 

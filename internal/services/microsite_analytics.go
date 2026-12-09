@@ -214,7 +214,7 @@ func (s *MicrositeAnalyticsService) GetReport(micrositeID int64, days int, label
 // countBy runs a grouped count. expr and where are constant SQL fragments.
 func (s *MicrositeAnalyticsService) countBy(expr, where string, id int64, days, limit int) ([]models.MicrositeCount, error) {
 	rows, err := s.db.Query(`SELECT `+expr+` AS label, COUNT(*) AS n FROM microsite_events WHERE `+where+
-		` GROUP BY label ORDER BY n DESC LIMIT `+fmt.Sprint(limit), id, days) // #nosec G202 -- constant fragments only
+		` GROUP BY label ORDER BY n DESC LIMIT $3`, id, days, limit) // #nosec G202 -- constant fragments only
 	if err != nil {
 		return nil, mapMicrositeDBError(err)
 	}

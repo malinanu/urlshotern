@@ -53,8 +53,13 @@ export default function RichTextEditor({
 
   // Update word count when content changes
   useEffect(() => {
-    const text = content.replace(/<[^>]*>/g, '').trim();
-    const words = text.split(/\s+/).filter(word => word.length > 0);
+    let text = content;
+    let prev: string;
+    do {
+      prev = text;
+      text = text.replace(/<[^>]*>/g, '');
+    } while (text !== prev);
+    const words = text.trim().split(/\s+/).filter(word => word.length > 0);
     setWordCount(words.length);
   }, [content]);
 
