@@ -186,12 +186,17 @@ func (h *CMSHandlers) ListStaticPages(c *gin.Context) {
 		query.Search = &search
 	}
 
+	allowedSortFields := []string{"sort_order", "created_at", "updated_at", "published_at", "title", "slug", "is_published"}
 	if sortBy := c.Query("sort_by"); sortBy != "" {
-		query.SortBy = sortBy
+		if validated, err := utils.ValidateSortBy(sortBy, allowedSortFields); err == nil {
+			query.SortBy = validated
+		}
 	}
 
 	if sortOrder := c.Query("sort_order"); sortOrder != "" {
-		query.SortOrder = sortOrder
+		if validated, err := utils.ValidateSortOrder(sortOrder); err == nil {
+			query.SortOrder = validated
+		}
 	}
 
 	if limitStr := c.Query("limit"); limitStr != "" {
@@ -325,12 +330,17 @@ func (h *CMSHandlers) ListAPIKeys(c *gin.Context) {
 		query.Search = &search
 	}
 
+	allowedSortFields := []string{"created_at", "name", "last_used_at", "expires_at", "updated_at"}
 	if sortBy := c.Query("sort_by"); sortBy != "" {
-		query.SortBy = sortBy
+		if validated, err := utils.ValidateSortBy(sortBy, allowedSortFields); err == nil {
+			query.SortBy = validated
+		}
 	}
 
 	if sortOrder := c.Query("sort_order"); sortOrder != "" {
-		query.SortOrder = sortOrder
+		if validated, err := utils.ValidateSortOrder(sortOrder); err == nil {
+			query.SortOrder = validated
+		}
 	}
 
 	if limitStr := c.Query("limit"); limitStr != "" {

@@ -117,7 +117,10 @@ func (s *APIKeyService) GetAPIKey(id uuid.UUID, userID int64) (*models.APIKey, e
 	return &apiKey, nil
 }
 
-// ValidateAPIKey validates an API key and returns the associated user ID
+// ValidateAPIKey validates an API key and returns the associated user ID.
+// API keys are 256-bit cryptographically random tokens ("us_" + 64 hex chars),
+// so unsalted SHA-256 is appropriate for indexed DB lookup and required for
+// backward compatibility with existing key_hash rows in PostgreSQL.
 func (s *APIKeyService) ValidateAPIKey(key string) (*models.APIKey, error) {
 	// Hash the provided key
 	hash := sha256.Sum256([]byte(key))
@@ -240,14 +243,21 @@ func (s *APIKeyService) ListAPIKeys(userID int64, query *models.ListAPIKeysQuery
 		return nil, fmt.Errorf("failed to count API keys: %w", err)
 	}
 
-	// Add ORDER BY
+	// Add ORDER BY using strict column allowlist
+	allowedSortCols := map[string]string{
+		"created_at":   "created_at",
+		"name":         "name",
+		"last_used_at": "last_used_at",
+		"expires_at":   "expires_at",
+		"updated_at":   "updated_at",
+	}
 	orderBy := "created_at DESC"
-	if query.SortBy != "" {
+	if col, ok := allowedSortCols[strings.ToLower(query.SortBy)]; ok {
 		direction := "ASC"
-		if query.SortOrder == "desc" {
+		if strings.EqualFold(query.SortOrder, "desc") {
 			direction = "DESC"
 		}
-		orderBy = fmt.Sprintf("%s %s", query.SortBy, direction)
+		orderBy = col + " " + direction
 	}
 	baseQuery += " ORDER BY " + orderBy
 

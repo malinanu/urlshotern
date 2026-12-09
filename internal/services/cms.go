@@ -358,14 +358,23 @@ func (s *CMSService) ListStaticPages(query *models.ListPagesQuery) (*models.Pagi
 		return nil, fmt.Errorf("failed to count pages: %w", err)
 	}
 
-	// Add ORDER BY
+	// Add ORDER BY using strict column allowlist
+	allowedSortCols := map[string]string{
+		"sort_order":   "p.sort_order",
+		"created_at":   "p.created_at",
+		"updated_at":   "p.updated_at",
+		"published_at": "p.published_at",
+		"title":        "p.title",
+		"slug":         "p.slug",
+		"is_published": "p.is_published",
+	}
 	orderBy := "p.sort_order ASC, p.created_at DESC"
-	if query.SortBy != "" {
+	if col, ok := allowedSortCols[strings.ToLower(query.SortBy)]; ok {
 		direction := "ASC"
-		if query.SortOrder == "desc" {
+		if strings.EqualFold(query.SortOrder, "desc") {
 			direction = "DESC"
 		}
-		orderBy = fmt.Sprintf("p.%s %s", query.SortBy, direction)
+		orderBy = col + " " + direction
 	}
 	baseQuery += " ORDER BY " + orderBy
 

@@ -1308,10 +1308,10 @@ func (h *AuthHandlers) ResetPassword(c *gin.Context) {
 	})
 }
 
-// newOAuthState creates the OAuth state, carrying the optional ?dob= from the signup
-// form. An under-13 or malformed DOB redirects to /register and returns ok=false.
-func (h *AuthHandlers) newOAuthState(c *gin.Context, provider string) (state string, ok bool) {
-	dob := c.Query("dob")
+// validateOAuthDOB extracts and validates the optional ?dob= from the signup form.
+// An under-13 or malformed DOB redirects to /register and returns ok=false.
+func (h *AuthHandlers) validateOAuthDOB(c *gin.Context) (dob string, ok bool) {
+	dob = c.Query("dob")
 	if dob != "" {
 		if _, _, err := services.CheckSignupAge(dob); err != nil {
 			reason := "invalid_dob"
@@ -1322,14 +1322,7 @@ func (h *AuthHandlers) newOAuthState(c *gin.Context, provider string) (state str
 			return "", false
 		}
 	}
-
-	state, err := h.authService.GenerateOAuthState(dob)
-	if err != nil {
-		middleware.LogError(c, err, "Failed to generate OAuth state")
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initiate " + provider + " login"})
-		return "", false
-	}
-	return state, true
+	return dob, true
 }
 
 // oauthAgeGateRedirect maps COPPA age-gate errors from an OAuth signup to the register page.
@@ -1347,12 +1340,17 @@ func (h *AuthHandlers) oauthAgeGateRedirect(c *gin.Context, err error, provider 
 
 // GoogleLogin initiates Google OAuth flow
 func (h *AuthHandlers) GoogleLogin(c *gin.Context) {
-	state, ok := h.newOAuthState(c, "Google")
+	dob, ok := h.validateOAuthDOB(c)
 	if !ok {
 		return
 	}
 
-	authURL := h.authService.GetGoogleAuthURL(state)
+	authURL, err := h.authService.GetGoogleAuthURL(dob)
+	if err != nil {
+		middleware.LogError(c, err, "Failed to generate OAuth state")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initiate Google login"})
+		return
+	}
 	c.Redirect(http.StatusFound, authURL)
 }
 
@@ -1409,11 +1407,16 @@ func (h *AuthHandlers) GoogleCallback(c *gin.Context) {
 
 // GithubLogin initiates GitHub OAuth flow
 func (h *AuthHandlers) GithubLogin(c *gin.Context) {
-	state, ok := h.newOAuthState(c, "GitHub")
+	dob, ok := h.validateOAuthDOB(c)
 	if !ok {
 		return
 	}
-	authURL := h.authService.GetGithubAuthURL(state)
+	authURL, err := h.authService.GetGithubAuthURL(dob)
+	if err != nil {
+		middleware.LogError(c, err, "Failed to generate OAuth state")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initiate GitHub login"})
+		return
+	}
 	c.Redirect(http.StatusFound, authURL)
 }
 

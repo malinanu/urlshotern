@@ -476,14 +476,22 @@ func applySignupAge(user *models.User, dobStr string) error {
 	return nil
 }
 
-// GetGoogleAuthURL returns Google OAuth authorization URL
-func (a *AuthService) GetGoogleAuthURL(state string) string {
-	return a.googleConfig.AuthCodeURL(state, oauth2.AccessTypeOffline)
+// GetGoogleAuthURL generates a random OAuth state and returns Google OAuth authorization URL.
+func (a *AuthService) GetGoogleAuthURL(dob string) (string, error) {
+	state, err := a.GenerateOAuthState(dob)
+	if err != nil {
+		return "", err
+	}
+	return a.googleConfig.AuthCodeURL(state, oauth2.AccessTypeOffline), nil
 }
 
-// GetGithubAuthURL returns GitHub OAuth authorization URL
-func (a *AuthService) GetGithubAuthURL(state string) string {
-	return a.githubConfig.AuthCodeURL(state)
+// GetGithubAuthURL generates a random OAuth state and returns GitHub OAuth authorization URL.
+func (a *AuthService) GetGithubAuthURL(dob string) (string, error) {
+	state, err := a.GenerateOAuthState(dob)
+	if err != nil {
+		return "", err
+	}
+	return a.githubConfig.AuthCodeURL(state), nil
 }
 
 // HandleGoogleCallback exchanges the authorization code for tokens, fetches user info,

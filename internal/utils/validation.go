@@ -217,10 +217,10 @@ func ValidateSortOrder(sortOrder string) (string, error) {
 func ValidateSortBy(sortBy string, allowedFields []string) (string, error) {
 	normalized := strings.ToLower(strings.TrimSpace(sortBy))
 
-	// Check against whitelist
+	// Check against whitelist and return the canonical whitelist entry
 	for _, allowed := range allowedFields {
 		if normalized == strings.ToLower(allowed) {
-			return normalized, nil
+			return allowed, nil
 		}
 	}
 

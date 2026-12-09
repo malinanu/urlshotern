@@ -1,9 +1,13 @@
 package email
 
 import (
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log"
+	"mime"
 	"net/mail"
 	"net/smtp"
 	"strings"
@@ -54,6 +58,30 @@ func sanitizeHeaderValue(v string) string {
 	return strings.NewReplacer("\r", "", "\n", "").Replace(v)
 }
 
+func encodeBase64MIME(s string) string {
+	encoded := base64.StdEncoding.EncodeToString([]byte(s))
+	var b strings.Builder
+	for i := 0; i < len(encoded); i += 76 {
+		end := i + 76
+		if end > len(encoded) {
+			end = len(encoded)
+		}
+		b.WriteString(encoded[i:end])
+		if end < len(encoded) {
+			b.WriteString("\r\n")
+		}
+	}
+	return b.String()
+}
+
+func randomMIMEBoundary() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("----=_Part_%d", time.Now().UnixNano())
+	}
+	return "----=_Part_" + hex.EncodeToString(b)
+}
+
 // sendEmailAttempt performs a single attempt to send an email
 func (s *SMTPProvider) sendEmailAttempt(to, subject, htmlBody, textBody string) error {
 	if strings.ContainsAny(to, "\r\n") {
@@ -64,10 +92,14 @@ func (s *SMTPProvider) sendEmailAttempt(to, subject, htmlBody, textBody string) 
 		return fmt.Errorf("invalid recipient address: %w", err)
 	}
 	cleanTo := sanitizeHeaderValue(parsedTo.Address)
-	cleanSubject := sanitizeHeaderValue(subject)
+	cleanSubject := mime.QEncoding.Encode("utf-8", sanitizeHeaderValue(subject))
+	cleanFrom := sanitizeHeaderValue(s.config.FromEmail)
+	if parsedFrom, err := mail.ParseAddress(cleanFrom); err == nil {
+		cleanFrom = sanitizeHeaderValue(parsedFrom.Address)
+	}
 
 	// Build email message
-	msg := s.buildMessage(cleanTo, cleanSubject, htmlBody, textBody)
+	msg := s.buildMessage(cleanFrom, cleanTo, cleanSubject, htmlBody, textBody)
 
 	// Setup authentication
 	auth := smtp.PlainAuth("", s.config.SMTPUsername, s.config.SMTPPassword, s.config.SMTPHost)
@@ -77,15 +109,15 @@ func (s *SMTPProvider) sendEmailAttempt(to, subject, htmlBody, textBody string) 
 
 	// For TLS connections (port 465)
 	if s.config.SMTPPort == 465 {
-		return s.sendWithTLS(addr, auth, cleanTo, msg)
+		return s.sendWithTLS(addr, auth, cleanFrom, cleanTo, msg)
 	}
 
 	// For STARTTLS connections (port 587, 25)
-	return smtp.SendMail(addr, auth, sanitizeHeaderValue(s.config.FromEmail), []string{cleanTo}, []byte(msg))
+	return smtp.SendMail(addr, auth, cleanFrom, []string{cleanTo}, []byte(msg))
 }
 
 // sendWithTLS sends email using direct TLS connection
-func (s *SMTPProvider) sendWithTLS(addr string, auth smtp.Auth, to string, msg string) error {
+func (s *SMTPProvider) sendWithTLS(addr string, auth smtp.Auth, from, to, msg string) error {
 	// Create TLS config
 	tlsconfig := &tls.Config{
 		ServerName: s.config.SMTPHost,
@@ -114,7 +146,7 @@ func (s *SMTPProvider) sendWithTLS(addr string, auth smtp.Auth, to string, msg s
 	}
 
 	// Set sender
-	if err = client.Mail(s.config.FromEmail); err != nil {
+	if err = client.Mail(from); err != nil {
 		return fmt.Errorf("failed to set sender: %w", err)
 	}
 
@@ -143,8 +175,8 @@ func (s *SMTPProvider) sendWithTLS(addr string, auth smtp.Auth, to string, msg s
 }
 
 // buildMessage builds the email message with MIME multipart
-func (s *SMTPProvider) buildMessage(to, subject, htmlBody, textBody string) string {
-	fromHeader := fmt.Sprintf("%s <%s>", sanitizeHeaderValue(s.config.FromName), sanitizeHeaderValue(s.config.FromEmail))
+func (s *SMTPProvider) buildMessage(from, to, subject, htmlBody, textBody string) string {
+	fromHeader := fmt.Sprintf("%s <%s>", sanitizeHeaderValue(s.config.FromName), sanitizeHeaderValue(from))
 
 	var msg strings.Builder
 
@@ -155,7 +187,7 @@ func (s *SMTPProvider) buildMessage(to, subject, htmlBody, textBody string) stri
 	msg.WriteString("MIME-Version: 1.0\r\n")
 
 	// Multipart alternative boundary
-	boundary := "----=_Part_0_1234567890.1234567890"
+	boundary := randomMIMEBoundary()
 	msg.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=\"%s\"\r\n", boundary))
 	msg.WriteString("\r\n")
 
@@ -163,9 +195,9 @@ func (s *SMTPProvider) buildMessage(to, subject, htmlBody, textBody string) stri
 	if textBody != "" {
 		msg.WriteString(fmt.Sprintf("--%s\r\n", boundary))
 		msg.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
-		msg.WriteString("Content-Transfer-Encoding: 7bit\r\n")
+		msg.WriteString("Content-Transfer-Encoding: base64\r\n")
 		msg.WriteString("\r\n")
-		msg.WriteString(textBody)
+		msg.WriteString(encodeBase64MIME(textBody))
 		msg.WriteString("\r\n\r\n")
 	}
 
@@ -173,9 +205,9 @@ func (s *SMTPProvider) buildMessage(to, subject, htmlBody, textBody string) stri
 	if htmlBody != "" {
 		msg.WriteString(fmt.Sprintf("--%s\r\n", boundary))
 		msg.WriteString("Content-Type: text/html; charset=UTF-8\r\n")
-		msg.WriteString("Content-Transfer-Encoding: 7bit\r\n")
+		msg.WriteString("Content-Transfer-Encoding: base64\r\n")
 		msg.WriteString("\r\n")
-		msg.WriteString(htmlBody)
+		msg.WriteString(encodeBase64MIME(htmlBody))
 		msg.WriteString("\r\n\r\n")
 	}
 

@@ -21,8 +21,13 @@ type ogMetadata struct {
 	Title         string `json:"title"`
 }
 
+var cgnatCIDR = func() *net.IPNet {
+	_, cidr, _ := net.ParseCIDR("100.64.0.0/10")
+	return cidr
+}()
+
 // isPrivateOrReservedIP reports whether ip falls in a private, loopback,
-// link-local, or other non-routable range — including the cloud metadata
+// link-local, CGNAT, or other non-routable range — including the cloud metadata
 // address 169.254.169.254 — that fetch-metadata must never be allowed to reach.
 func isPrivateOrReservedIP(ip net.IP) bool {
 	if ip4 := ip.To4(); ip4 != nil {
@@ -30,6 +35,9 @@ func isPrivateOrReservedIP(ip net.IP) bool {
 	}
 	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsUnspecified() || ip.IsPrivate() || ip.IsMulticast() {
+		return true
+	}
+	if cgnatCIDR != nil && cgnatCIDR.Contains(ip) {
 		return true
 	}
 	return false
@@ -75,6 +83,9 @@ var metadataHTTPClient = &http.Client{
 		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
 			return errors.New("unsupported redirect scheme")
 		}
+		if port := req.URL.Port(); port != "" && port != "80" && port != "443" {
+			return errors.New("unsupported redirect port")
+		}
 		return nil
 	},
 }
@@ -91,6 +102,10 @@ func (h *Handler) FetchURLMetadata(c *gin.Context) {
 
 	parsed, err := url.ParseRequestURI(rawURL)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+		c.JSON(http.StatusOK, ogMetadata{})
+		return
+	}
+	if port := parsed.Port(); port != "" && port != "80" && port != "443" {
 		c.JSON(http.StatusOK, ogMetadata{})
 		return
 	}
