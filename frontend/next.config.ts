@@ -79,6 +79,9 @@ const nextConfig: NextConfig = {
   // Silence workspace lockfile warning
   outputFileTracingRoot: __dirname,
 
+  // Keep isomorphic-dompurify / jsdom out of webpack SSR bundles during static prerender
+  serverExternalPackages: ['isomorphic-dompurify', 'jsdom'],
+
   // Production source maps for error tracking (smaller than dev maps)
   productionBrowserSourceMaps: false,
 
